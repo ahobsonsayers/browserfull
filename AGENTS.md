@@ -83,7 +83,7 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 ## CI and release
 
 - PRs: lint + `task test` (installs `agent-browser` with npm first) via `.github/workflows/lint-test.yaml`.
-- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-cc<clearcote>`.
+- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-cc<clearcote>`. The build passes `skip-arm-build: true` because clearcote publishes amd64-only images, so the arm64 leg fails with `no match for platform in manifest`; drop the flag once clearcote ships arm64.
 - `update.yaml` runs nightly at 02:00 UTC and bumps both Dockerfile ARGs on `main`. A `GITHUB_TOKEN` push does not trigger `main.yaml`, hence the one-hour gap.
 - Releases are manual workflow dispatch: tag + GitHub release, then the same Docker build. App version is the release input, else the commit's exact tag, else `dev-<short sha>`.
 
