@@ -1,110 +1,127 @@
 # Browserfull
 
-A BAAS (browser-as-a-service) server built on [agent-browser](https://agent-browser.dev/) that spins up browsers on demand and exposes their CDP (Chrome DevTools Protocol) WebSocket endpoint.
+A browser-as-a-service server. Ask it for a session and it starts a real Chromium, then gives you a CDP WebSocket you can drive with any automation tool.
 
-Connect tools like [browser-use](https://github.com/browser-use/browser-use), [agent-browser](https://agent-browser.dev/), Puppeteer, Playwright, or any CDP client to a browser started via this API — yes, even agent-browser itself can connect back to a session Browserfull launched.
+Use it when your automation runs on a server with no desktop, when you want one container to serve several separate browsers, or when you need a browser that looks like a normal one.
+
+## Features
+
+- **One URL per browser.** Hit `ws://host:8080/connect/<name>` and you get a CDP connection. The browser launches on first use.
+- **Real Chromium, not a simulated browser.** The image bundles [clearcote](https://github.com/clearcotelabs/clearcote-browser), an open-source stealth Chromium build.
+- **Headed when you need it.** Add `?headed=true` to run with a visible window. The image includes a virtual display.
+- **Many sessions at once.** Each session name is a separate browser, so one container can serve a whole fleet.
+- **Live dashboard.** Open the server root to watch sessions and their pages in real time.
 
 ## Quick start
 
-### Run with Docker
-
-The Docker image is self-contained — it bundles `agent-browser`, [clearcote](https://github.com/clearcotelabs/clearcote-browser) (an open-source stealth Chromium), and all system libraries. No host dependencies beyond Docker.
-
-Clearcote is the open build: BSD-3, every patch public, no licence key, and no limit on concurrent sessions — so one container can serve many sessions at once. It is also a current Chromium, which a closed browser cannot promise once its vendor changes the licence.
+Run the published image:
 
 ```bash
-docker build -t browserfull .
-docker run --rm -p 8080:8080 browserfull
+docker run --rm -p 8080:8080 arranhs/browserfull
 ```
 
-agent-browser uses the bundled clearcote Chromium as its default browser. To use a different browser, override `BROWSERFULL_BROWSER_EXECUTABLE_PATH` at `docker run` time.
+Then open <http://localhost:8080> for the dashboard, or connect to:
 
-Images on Docker Hub are tagged `latest`, `develop`, and `<app-version>-ab<agent-browser>-cc<clearcote>` (e.g. `v0.3.0-ab0.43.0-cc0.1.0-pre.25`). The two bundled binaries are pinned in the `Dockerfile` and bumped by a nightly workflow.
+```
+ws://localhost:8080/connect/my-session
+```
 
-### Run locally
+## Connect a browser
 
-Prerequisites: Go 1.24.3+ and [`agent-browser`](https://agent-browser.dev/) on your `$PATH`.
+Point any CDP client at `ws://localhost:8080/connect/<session-name>`. The first connection launches the browser; connections with the same name reuse it.
+
+### agent-browser
+
+```bash
+agent-browser connect "ws://localhost:8080/connect/my-session"
+agent-browser snapshot
+```
+
+### Playwright
+
+```js
+import { chromium } from "playwright";
+
+const browser = await chromium.connectOverCDP(
+  "ws://localhost:8080/connect/my-session",
+);
+const page = await browser.newPage();
+await page.goto("https://example.com");
+console.log(await page.title());
+```
+
+Puppeteer and any other CDP client work the same way.
+
+> [!TIP]
+> Add `?headed=true` to the connect URL to run the browser with a visible window. This needs a display; the Docker image provides one. The choice applies only when the session launches.
+
+## Sessions
+
+A session name can contain letters, numbers, `_`, and `-`. Use a new name for a new browser, or reuse a name to reconnect.
+
+```bash
+# List active sessions
+curl http://localhost:8080/sessions
+
+# Close one
+curl -X DELETE http://localhost:8080/sessions/my-session
+```
+
+> [!IMPORTANT]
+> Close sessions with `DELETE /sessions/<name>`. Closing your CDP connection, or running `agent-browser close`, does not end the browser on the server.
+
+## API
+
+| Method   | Path                      | What it does                                       |
+| -------- | ------------------------- | -------------------------------------------------- |
+| `GET`    | `/connect`                | Connect to a new, randomly named session           |
+| `GET`    | `/connect/{sessionName}`  | Connect to a named session, launching it if needed |
+| `GET`    | `/sessions`               | List active session names                          |
+| `DELETE` | `/sessions/{sessionName}` | Close a session                                    |
+| `GET`    | `/health`                 | Health check                                       |
+
+Both connect endpoints accept `?headed=true|false`.
+
+## Configuration
+
+Set these environment variables on the container:
+
+| Variable                              | Default              | What it does                                               |
+| ------------------------------------- | -------------------- | ---------------------------------------------------------- |
+| `BROWSERFULL_PORT`                    | `8080`               | HTTP listen port                                           |
+| `BROWSERFULL_DATA_DIR`                | `$HOME/.browserfull` | Session metadata and agent-browser config                  |
+| `BROWSERFULL_ALLOWED_ORIGINS`         | _none_               | Comma-separated WebSocket origin hostnames; `*` allows all |
+| `BROWSERFULL_BROWSER_EXECUTABLE_PATH` | _auto_               | Browser binary to launch                                   |
+| `BROWSERFULL_DEFAULT_HEADED`          | `false`              | Start sessions with a visible window                       |
+
+The Docker image already sets `BROWSERFULL_DATA_DIR=/data`, `BROWSERFULL_ALLOWED_ORIGINS=*`, and `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome`, so it works out of the box.
+
+Example with a custom port:
+
+```bash
+docker run --rm -p 9090:9090 -e BROWSERFULL_PORT=9090 arranhs/browserfull
+```
+
+## How it works
+
+```
+Your CDP client ──WS──▶ Browserfull ──WS──▶ agent-browser ──▶ Chromium
+```
+
+Browserfull is a thin HTTP and WebSocket layer over `agent-browser`. A connect request launches a browser, then proxies your WebSocket straight through to its CDP endpoint.
+
+## Run from source
+
+You need Go 1.24.3+, [`agent-browser`](https://agent-browser.dev/) on your `PATH`, and a browser (`agent-browser install` downloads one).
 
 ```bash
 go run .
 ```
 
-Server starts on `0.0.0.0:8080`. The agent-browser dashboard is started automatically and served at the url.
+For development tasks and project structure, see [`AGENTS.md`](AGENTS.md) and the [`Taskfile`](Taskfile.yaml).
 
-## Connect to a session
+## Learn more
 
-Point any CDP-compatible client at a Browserfull `/connect` URL. The connection upgrades to a WebSocket and is transparently proxied to the underlying browser's CDP endpoint — no separate launch or CDP-discovery step needed.
-
-```python
-# Example with browser-use
-from browser_use import BrowserUse
-
-bu = BrowserUse(ws_endpoint="ws://localhost:8080/connect/my-session")
-# Browserfull launches the browser and hands you its CDP stream
-```
-
-```bash
-# Example with agent-browser CLI
-agent-browser connect "ws://localhost:8080/connect/my-session"
-agent-browser snapshot
-```
-
-## API
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/connect` | Connect to a randomly-named session's CDP WebSocket (launches if not running) |
-| `GET` | `/connect/{sessionName}` | Connect to a named session's CDP WebSocket (launches if not running) |
-| `GET` | `/sessions` | List active session names |
-| `DELETE` | `/sessions/{sessionName}` | Close a session |
-| `GET` | `/health` | Health check |
-
-`sessionName` must match `^[a-zA-Z0-9_-]+$`.
-
-## Configuration
-
-Configured via environment variables:
-
-| Variable                              | Default              | Description                                                                      |
-| ------------------------------------- | -------------------- | -------------------------------------------------------------------------------- |
-| `BROWSERFULL_PORT`                    | `8080`               | HTTP listen port                                                                 |
-| `BROWSERFULL_DATA_DIR`                | `$HOME/.browserfull` | Session metadata + agent-browser config dir                                      |
-| `BROWSERFULL_ALLOWED_ORIGINS`         | _none_               | Comma-separated allowed WebSocket origin hostnames; `*` allows all               |
-| `BROWSERFULL_BROWSER_EXECUTABLE_PATH` | _none_               | Browser executable path passed to agent-browser; overrides Chrome auto-discovery |
-
-## How it works
-
-```
-Your CDP client ──WS──▶ Browserfull ──WS──▶ agent-browser ──▶ Chrome/Chromium
-                     (HTTP server)         (manages browser)   (CDP target)
-```
-
-Browserfull is a thin HTTP + WebSocket layer over `agent-browser`. When you hit `/connect/{name}`, it asks `agent-browser` to launch a browser, then proxies your WebSocket connection straight through to that browser's CDP endpoint. Closing a session calls `agent-browser close` under the hood.
-
-## Development
-
-Built with Go + [chi](https://github.com/go-chi/chi) + [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen). The HTTP API is defined in `openapi.yaml` and generated into `api/api.gen.go`.
-
-Common tasks (see `Taskfile.yaml`):
-
-```bash
-task run          # run the server
-task test         # run tests
-task lint         # golangci-lint --fix
-task format       # gofumpt
-task generate     # regenerate api/api.gen.go from openapi.yaml
-task build        # build binary to ./bin/
-task build:docker # build docker image
-```
-
-## Agent skill
-
-A skill for agents that use Browserfull lives at [`skills/browserfull/SKILL.md`](skills/browserfull/SKILL.md), with per-tool reference files under `skills/browserfull/references/`. It covers connecting to a Browserfull server, session management, and closing sessions; all browser-command knowledge is delegated to the [agent-browser](https://github.com/vercel-labs/agent-browser) and [browser-use](https://github.com/browser-use/browser-use) skills.
-
-## Acknowledgements
-
-This project is a thin server on top of [agent-browser](https://agent-browser.dev/) — give it a star if you find Browserfull useful.
-
-## License
-
-See [LICENSE](LICENSE).
+- [Agent skill](skills/browserfull/SKILL.md) — how AI agents should use a Browserfull server
+- [agent-browser docs](https://agent-browser.dev/) — the browser runner underneath
+- [clearcote](https://github.com/clearcotelabs/clearcote-browser) — the bundled Chromium
