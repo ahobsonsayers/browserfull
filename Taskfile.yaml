@@ -2,6 +2,10 @@
 version: "3"
 
 tasks:
+  install:
+    cmds:
+      - go mod download
+
   format:
     cmds:
       - go tool gofumpt -l -w .
@@ -9,6 +13,10 @@ tasks:
   lint:
     cmds:
       - go tool golangci-lint run --fix ./...
+
+  lint:ci:
+    cmds:
+      - go tool golangci-lint run ./...
 
   generate:
     aliases:
@@ -27,7 +35,7 @@ tasks:
 
   build:
     cmds:
-      - go build -v -o ./bin/ .
+      - go build -v -o ./bin/browserfull ./cmd/browserfull
 
   build:docker:
     cmds:
@@ -35,7 +43,7 @@ tasks:
 
   run:
     cmds:
-      - go run .
+      - go run ./cmd/browserfull {{.CLI_ARGS}}
 
   run:docker:
     deps: [build:docker]

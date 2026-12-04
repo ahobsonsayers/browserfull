@@ -1,4 +1,4 @@
-package api
+package server
 
 import (
 	"github.com/ahobsonsayers/browserfull/internal/agentbrowser"
@@ -17,7 +17,7 @@ var _ StrictServerInterface = Server{}
 // ServerOverrides is a type that handler overrides (with access
 // to request and response types) can be defined on.
 // It satisfies the service interface by embedding another server interface
-type ServerOverrides struct {
+type ServerOverrides struct { //nolint:revive
 	ServerInterface
 	server Server
 }

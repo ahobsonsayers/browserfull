@@ -60,7 +60,7 @@ func TestLoad_Defaults(t *testing.T) {
 
 	cfg, err := Load()
 	require.NoError(t, err)
-	require.NotNil(t, cfg)
+	require.NoError(t, cfg.Validate())
 	assert.Equal(t, uint16(8080), cfg.Port)
 	assert.NotEmpty(t, cfg.DataDir)
 }
@@ -71,46 +71,50 @@ func TestLoad_Override(t *testing.T) {
 
 	cfg, err := Load()
 	require.NoError(t, err)
-	require.NotNil(t, cfg)
+	require.NoError(t, cfg.Validate())
 	assert.Equal(t, uint16(9090), cfg.Port)
 	assert.Equal(t, "/tmp/browserfull-data", cfg.DataDir)
+}
+
+func TestLoad_DoesNotValidate(t *testing.T) {
+	t.Setenv("BROWSERFULL_PORT", "0")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Error(t, cfg.Validate())
 }
 
 func TestLoad_InvalidPort(t *testing.T) {
 	t.Setenv("BROWSERFULL_PORT", "not-a-number")
 
-	cfg, err := Load()
+	_, err := Load()
 	require.Error(t, err)
-	assert.Nil(t, cfg)
 }
 
 func TestLoad_AllowedOrigins(t *testing.T) {
-	t.Run("unset defaults to empty", func(t *testing.T) {
-		os.Unsetenv("BROWSERFULL_ALLOWED_ORIGINS")
+	tests := []struct {
+		name string
+		env  string
+		want []string
+	}{
+		{name: "unset defaults to empty"},
+		{name: "single value", env: "*", want: []string{"*"}},
+		{name: "comma separated", env: "127.0.0.1,10.0.0.5", want: []string{"127.0.0.1", "10.0.0.5"}},
+	}
 
-		cfg, err := Load()
-		require.NoError(t, err)
-		require.NotNil(t, cfg)
-		assert.Empty(t, cfg.AllowedOrigins)
-	})
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if test.env == "" {
+				os.Unsetenv("BROWSERFULL_ALLOWED_ORIGINS")
+			} else {
+				t.Setenv("BROWSERFULL_ALLOWED_ORIGINS", test.env)
+			}
 
-	t.Run("single value", func(t *testing.T) {
-		t.Setenv("BROWSERFULL_ALLOWED_ORIGINS", "*")
-
-		cfg, err := Load()
-		require.NoError(t, err)
-		require.NotNil(t, cfg)
-		assert.Equal(t, []string{"*"}, cfg.AllowedOrigins)
-	})
-
-	t.Run("comma separated", func(t *testing.T) {
-		t.Setenv("BROWSERFULL_ALLOWED_ORIGINS", "127.0.0.1,10.0.0.5")
-
-		cfg, err := Load()
-		require.NoError(t, err)
-		require.NotNil(t, cfg)
-		assert.Equal(t, []string{"127.0.0.1", "10.0.0.5"}, cfg.AllowedOrigins)
-	})
+			cfg, err := Load()
+			require.NoError(t, err)
+			assert.Equal(t, test.want, cfg.AllowedOrigins)
+		})
+	}
 }
 
 func TestExtensionPath(t *testing.T) {

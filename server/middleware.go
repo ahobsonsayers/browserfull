@@ -1,4 +1,4 @@
-package middleware
+package server
 
 import (
 	"context"
@@ -12,26 +12,8 @@ import (
 	oapimiddleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
-func OpenAPIValidation(urlPrefix string, openapiSpec *openapi3.T) func(http.Handler) http.Handler {
-	// Set server url to the prefix. This ensures request validation doesn't fail.
-	// See: https://github.com/oapi-codegen/oapi-codegen/issues/1123
-	openapiSpec.Servers = openapi3.Servers{&openapi3.Server{URL: urlPrefix}}
-
-	return oapimiddleware.OapiRequestValidatorWithOptions(
-		openapiSpec,
-		&oapimiddleware.Options{
-			SilenceServersWarning: true,
-			Options: openapi3filter.Options{
-				AuthenticationFunc: func(_ context.Context, _ *openapi3filter.AuthenticationInput) error {
-					return nil // Do nothing
-				},
-			},
-		},
-	)
-}
-
 func Logger(name string) func(http.Handler) http.Handler {
-	// This middleware includes the recover middleware
+	// This middleware includes the recover middleware.
 	return httplog.RequestLogger(
 		httplog.NewLogger(
 			name,
@@ -41,5 +23,23 @@ func Logger(name string) func(http.Handler) http.Handler {
 				Concise:        true,
 			},
 		),
+	)
+}
+
+func OpenAPIValidation(urlPrefix string, openapiSpec *openapi3.T) func(http.Handler) http.Handler {
+	// Set server URL to the prefix so request validation matches the mount path.
+	// See: https://github.com/oapi-codegen/oapi-codegen/issues/1123
+	openapiSpec.Servers = openapi3.Servers{{URL: urlPrefix}}
+
+	return oapimiddleware.OapiRequestValidatorWithOptions(
+		openapiSpec,
+		&oapimiddleware.Options{
+			SilenceServersWarning: true,
+			Options: openapi3filter.Options{
+				AuthenticationFunc: func(_ context.Context, _ *openapi3filter.AuthenticationInput) error {
+					return nil
+				},
+			},
+		},
 	)
 }

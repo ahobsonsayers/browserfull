@@ -8,13 +8,13 @@ RUN npm install -g --allow-scripts=agent-browser agent-browser@$AGENT_BROWSER_VE
 FROM teamflatearth/clearcote:${CLEARCOTE_VERSION} AS clearcote
 
 # Builder Image
-FROM golang:1.24 AS builder
+FROM golang:1.27 AS builder
 
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -v -o ./bin/ .
+RUN go build -v -o ./bin/browserfull ./cmd/browserfull
 
 # Distribution Image
 FROM debian:stable-slim

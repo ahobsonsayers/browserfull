@@ -1,4 +1,4 @@
-package api
+package server
 
 import (
 	"encoding/json"
@@ -17,6 +17,7 @@ import (
 func TestListSessions(t *testing.T) {
 	cfg, err := config.Load()
 	require.NoError(t, err)
+	require.NoError(t, cfg.Validate())
 
 	ab, err := agentbrowser.New(cfg)
 	require.NoError(t, err)
