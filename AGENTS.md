@@ -70,7 +70,7 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 
 `Config.Headed` and `Config.ExtensionPaths` turn the configured defaults plus the request params into the launch values; `ExtensionPaths` logs and skips names that do not resolve.
 
-`main` calls `godotenv.Load()` before flag parsing, so a `.env` file in the working directory is loaded automatically (it is gitignored) and its `BROWSERFULL_PORT` feeds `--port`.
+`main` calls `godotenv.Load()` before flag parsing, so a `.env` file in the working directory is loaded automatically (it is gitignored). `Load()` only reads the environment and does not validate; the CLI then overrides `Port` when `--port` is set and calls `Validate`, so a flag wins over its env var.
 
 ## Docker image
 

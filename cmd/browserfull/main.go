@@ -22,7 +22,6 @@ var rootCmd = &cli.Command{
 			Name:    "port",
 			Usage:   "port to listen on (overrides BROWSERFULL_PORT)",
 			Aliases: []string{"p"},
-			Sources: cli.EnvVars("BROWSERFULL_PORT"),
 		},
 	},
 	Action: serveAction,
@@ -46,9 +45,13 @@ func serveAction(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	port := cmd.Uint16("port")
-	if port != 0 {
-		cfg.Port = port
+	if cmd.IsSet("port") {
+		cfg.Port = cmd.Uint16("port")
+	}
+
+	err = cfg.Validate()
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)

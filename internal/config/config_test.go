@@ -60,7 +60,7 @@ func TestLoad_Defaults(t *testing.T) {
 
 	cfg, err := Load()
 	require.NoError(t, err)
-	require.NotNil(t, cfg)
+	require.NoError(t, cfg.Validate())
 	assert.Equal(t, uint16(8080), cfg.Port)
 	assert.NotEmpty(t, cfg.DataDir)
 }
@@ -71,17 +71,24 @@ func TestLoad_Override(t *testing.T) {
 
 	cfg, err := Load()
 	require.NoError(t, err)
-	require.NotNil(t, cfg)
+	require.NoError(t, cfg.Validate())
 	assert.Equal(t, uint16(9090), cfg.Port)
 	assert.Equal(t, "/tmp/browserfull-data", cfg.DataDir)
+}
+
+func TestLoad_DoesNotValidate(t *testing.T) {
+	t.Setenv("BROWSERFULL_PORT", "0")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Error(t, cfg.Validate())
 }
 
 func TestLoad_InvalidPort(t *testing.T) {
 	t.Setenv("BROWSERFULL_PORT", "not-a-number")
 
-	cfg, err := Load()
+	_, err := Load()
 	require.Error(t, err)
-	assert.Nil(t, cfg)
 }
 
 func TestLoad_AllowedOrigins(t *testing.T) {
@@ -90,7 +97,6 @@ func TestLoad_AllowedOrigins(t *testing.T) {
 
 		cfg, err := Load()
 		require.NoError(t, err)
-		require.NotNil(t, cfg)
 		assert.Empty(t, cfg.AllowedOrigins)
 	})
 
@@ -99,7 +105,6 @@ func TestLoad_AllowedOrigins(t *testing.T) {
 
 		cfg, err := Load()
 		require.NoError(t, err)
-		require.NotNil(t, cfg)
 		assert.Equal(t, []string{"*"}, cfg.AllowedOrigins)
 	})
 
@@ -108,7 +113,6 @@ func TestLoad_AllowedOrigins(t *testing.T) {
 
 		cfg, err := Load()
 		require.NoError(t, err)
-		require.NotNil(t, cfg)
 		assert.Equal(t, []string{"127.0.0.1", "10.0.0.5"}, cfg.AllowedOrigins)
 	})
 }

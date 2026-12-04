@@ -27,15 +27,12 @@ type Config struct {
 	DefaultExtensions []string `env:"BROWSERFULL_DEFAULT_EXTENSIONS"`
 }
 
+// Load reads the environment into a new Config.
+// It does not validate. Config can be vlaidated with Validate()
 func Load() (*Config, error) {
 	var cfg Config
 
 	err := envconfig.Process(context.Background(), &cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	err = cfg.Validate()
 	if err != nil {
 		return nil, err
 	}
