@@ -32,7 +32,7 @@ type ConnectDefaultSessionParams struct {
 	// Headed Run the session with a visible window instead of headless.  Defaults to BROWSERFULL_DEFAULT_HEADED.
 	Headed *Headed `form:"headed,omitempty" json:"headed,omitempty"`
 
-	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extension being loaded must exist in the `extensions` folder in the data directory.
+	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extensions are looked up in the`extensions` folder of the data directory.  Unfound extension are skipped.
 	Extensions *Extensions `form:"extensions,omitempty" json:"extensions,omitempty"`
 }
 
@@ -41,7 +41,7 @@ type ConnectNamedSessionParams struct {
 	// Headed Run the session with a visible window instead of headless.  Defaults to BROWSERFULL_DEFAULT_HEADED.
 	Headed *Headed `form:"headed,omitempty" json:"headed,omitempty"`
 
-	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extension being loaded must exist in the `extensions` folder in the data directory.
+	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extensions are looked up in the`extensions` folder of the data directory.  Unfound extension are skipped.
 	Extensions *Extensions `form:"extensions,omitempty" json:"extensions,omitempty"`
 }
 
@@ -659,22 +659,22 @@ func (sh *strictHandler) CloseSession(w http.ResponseWriter, r *http.Request, se
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

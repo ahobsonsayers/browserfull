@@ -94,7 +94,8 @@ components:
       description: >
         Comma-separated names of extensions to load at lauch.
         Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS.
-        Extension being loaded must exist in the `extensions` folder in the data directory.
+        Extensions are looked up in the`extensions` folder of the data directory. 
+        Unfound extension are skipped.
       in: query
       style: form
       explode: false
