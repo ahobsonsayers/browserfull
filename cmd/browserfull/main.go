@@ -40,16 +40,7 @@ func main() {
 }
 
 func serveAction(ctx context.Context, cmd *cli.Command) error {
-	cfg, err := config.Load()
-	if err != nil {
-		return err
-	}
-
-	if cmd.IsSet("port") {
-		cfg.Port = cmd.Uint16("port")
-	}
-
-	err = cfg.Validate()
+	cfg, err := loadConfig(cmd)
 	if err != nil {
 		return err
 	}
@@ -58,4 +49,22 @@ func serveAction(ctx context.Context, cmd *cli.Command) error {
 	defer stop()
 
 	return server.Start(ctx, cfg)
+}
+
+func loadConfig(cmd *cli.Command) (*config.Config, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, err
+	}
+
+	if cmd.IsSet("port") {
+		cfg.Port = cmd.Uint16("port")
+	}
+
+	err = cfg.Validate()
+	if err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
 }
