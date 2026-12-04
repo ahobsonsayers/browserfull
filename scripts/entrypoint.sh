@@ -9,4 +9,11 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 
+# Unset DISPLAY if xvfb failed to start
+if [ ! -e /tmp/.X11-unix/X99 ]; then
+  echo "warning: Xvfb failed to start on :99" >&2
+  echo "All sessions will run headless" >&2
+  unset DISPLAY
+fi
+
 exec "$@"
