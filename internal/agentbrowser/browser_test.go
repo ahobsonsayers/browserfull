@@ -11,6 +11,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLaunchOptionsValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		display string
+		headed  bool
+		want    bool
+	}{
+		{name: "headless request", display: ":99", headed: false, want: false},
+		{name: "headed with display", display: ":99", headed: true, want: true},
+		{name: "headed without display", display: "", headed: true, want: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("DISPLAY", test.display)
+			assert.Equal(t, test.want, LaunchOptions{Headed: test.headed}.validate().Headed)
+		})
+	}
+}
+
 func TestAgentBrowserLaunch(t *testing.T) {
 	dataDir, err := os.MkdirTemp("", "")
 	require.NoError(t, err)

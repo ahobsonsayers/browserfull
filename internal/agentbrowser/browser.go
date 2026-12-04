@@ -2,7 +2,7 @@ package agentbrowser
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,12 +49,17 @@ type LaunchOptions struct {
 	Headed bool
 }
 
-func (c *Client) Launch(sessionName string, opts LaunchOptions) (*SessionInfo, error) {
-	// A headed browser needs an X display; without one Chrome refuses to start
-	if opts.Headed && os.Getenv("DISPLAY") == "" {
-		log.Print("headed requested but DISPLAY is not set, launching headless")
-		opts.Headed = false
+func (o LaunchOptions) validate() LaunchOptions {
+	if o.Headed && os.Getenv("DISPLAY") == "" {
+		slog.Info("headed requested but DISPLAY is not set. launching headless")
+		o.Headed = false
 	}
+
+	return o
+}
+
+func (c *Client) Launch(sessionName string, opts LaunchOptions) (*SessionInfo, error) {
+	opts = opts.validate()
 
 	runArgs := []string{"open", "about:blank", "--session", sessionName, "--json"}
 	if opts.Headed {
