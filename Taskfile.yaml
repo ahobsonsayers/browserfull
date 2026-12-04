@@ -1,7 +1,16 @@
 # Docs: https://taskfile.dev/#/usage
 version: "3"
 
+includes:
+  fe:
+    taskfile: ./frontend/Taskfile.yaml
+    dir: ./frontend
+
 tasks:
+  install:
+    cmds:
+      - go mod download
+
   format:
     cmds:
       - go tool gofumpt -l -w .
@@ -10,11 +19,15 @@ tasks:
     cmds:
       - go tool golangci-lint run --fix ./...
 
+  lint:ci:
+    cmds:
+      - go tool golangci-lint run ./...
+
   generate:
     aliases:
       - gen
     cmds:
-      - go tool oapi-codegen -config oapi.config.yaml openapi.yaml
+      - go tool oapi-codegen -config oapi.config.yaml schema/openapi.yaml
 
   test:
     cmds:
@@ -26,22 +39,31 @@ tasks:
       - task: test
 
   build:
+    deps: [fe:build]
     cmds:
-      - go build -v -o ./bin/ .
-
-  build:docker:
-    cmds:
-      - docker build . --tag browserfull
+      - go build -v -o ./bin/browserfull ./cmd/browserfull
 
   run:
     cmds:
-      - go run .
+      - go run ./cmd/browserfull {{.CLI_ARGS}}
 
-  run:docker:
-    deps: [build:docker]
+  run:server:
+    cmds:
+      - go run ./cmd/browserfull serve {{.CLI_ARGS}}
+
+  run:worker:
+    cmds:
+      - go run ./cmd/browserfull work {{.CLI_ARGS}}
+
+  docker:build:
+    cmds:
+      - docker build . --tag browserfull
+
+  docker:run:
+    deps: [docker:build]
     cmds:
       - |
         docker run --rm \
           --name browserfull \
           -p 8080:8080 \
-          browserfull
+          browserfull serve --port 8080

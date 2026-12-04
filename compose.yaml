@@ -1,0 +1,7 @@
+services:
+  browserfull:
+    container_name: browserfull
+    image: arranhs/browserfull:latest
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8080:8080
