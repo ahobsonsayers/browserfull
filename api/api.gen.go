@@ -21,6 +21,9 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Extensions defines model for Extensions.
+type Extensions = []string
+
 // Headed defines model for Headed.
 type Headed = bool
 
@@ -28,12 +31,18 @@ type Headed = bool
 type ConnectDefaultSessionParams struct {
 	// Headed Run the session with a visible window instead of headless.  Defaults to BROWSERFULL_DEFAULT_HEADED.
 	Headed *Headed `form:"headed,omitempty" json:"headed,omitempty"`
+
+	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extension being loaded must exist in the `extensions` folder in the data directory.
+	Extensions *Extensions `form:"extensions,omitempty" json:"extensions,omitempty"`
 }
 
 // ConnectNamedSessionParams defines parameters for ConnectNamedSession.
 type ConnectNamedSessionParams struct {
 	// Headed Run the session with a visible window instead of headless.  Defaults to BROWSERFULL_DEFAULT_HEADED.
 	Headed *Headed `form:"headed,omitempty" json:"headed,omitempty"`
+
+	// Extensions Comma-separated names of extensions to load at lauch. Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS. Extension being loaded must exist in the `extensions` folder in the data directory.
+	Extensions *Extensions `form:"extensions,omitempty" json:"extensions,omitempty"`
 }
 
 // ServerInterface represents all server handlers.
@@ -120,6 +129,19 @@ func (siw *ServerInterfaceWrapper) ConnectDefaultSession(w http.ResponseWriter, 
 		return
 	}
 
+	// ------------- Optional query parameter "extensions" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "extensions", r.URL.Query(), &params.Extensions, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "extensions"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "extensions", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConnectDefaultSession(w, r, params)
 	}))
@@ -158,6 +180,19 @@ func (siw *ServerInterfaceWrapper) ConnectNamedSession(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "headed"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "headed", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "extensions" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "extensions", r.URL.Query(), &params.Extensions, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "extensions"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "extensions", Err: err})
 		}
 		return
 	}
@@ -624,20 +659,22 @@ func (sh *strictHandler) CloseSession(w http.ResponseWriter, r *http.Request, se
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"zFVfb9s2EP8qB65AW0ySnWXAMO/JjVOkQLAVyYIC67LkIp4tLhLJ8ii7nuHvPpCyLVlK9hJg6JvEP8ff",
-	"vyM3IjeVNZq0ZzHZCIsOK/Lk4t8FoSQZviRx7pT1ymgxEVe1Bl8QMDEro2GlfAEIS8XqoSRYKS3NCpRm",
-	"TyjBzKEglCUxZwAzmmNdegZv4N3Vb5+uz6/e31xe3s3O309vLn+/uzifzs5nGfypRSJUOO1LTW4tEqGx",
-	"IjERRQMqEZwXVGFA59c2zDwYUxJqsd1ut2Hv3Ayhv3NmxeRS5BRTJrdUOU2gxFrnBTE8NNMMRoOkCrWE",
-	"pULABWmf7iYBwjB9tYaJgTAv9kK8ZjibfYRP9HBt8kfyQFpao7TPIhuvfEkthnldljD9+EEkYkmOG3zj",
-	"7CQbi20ijCWNVomJOM3G2VgkwqIvoi2j3GhNuQ/fC/JDkjd24VBS1Bg7cKwzXxXJZtihlqYq12nQVfYo",
-	"7IHDmwtUj7VGb1wClC0yuF8ptutU1uzTk9PTn+7fZiLCdRiO/yDFRJw1AHdeXzelRXIUr88b8crRXEzE",
-	"d6M2hKN2yWgXv+1tIhyxNZop8j8Znww5tyzrhj1wnefEPK9LEfLAdVWhW7foggwhxbJBuff+kOpjK98c",
-	"MqLmoI0HV2ut9OJtLL63ZLTZ7f4VK9q+xKCA7L+c+aUNbbcVj8E960yAJ5/15RhsWBuaOBzT0yjb92jI",
-	"ZtuiHQ1E8O5LrVy4R7yrqdu3Fr0nF/b/9RnTf6bpH+P057v09vtXItk3NXun9CKI/C3kBXeevCgrBWHp",
-	"i044ji26iNNnBeWPosfkh/F4yOS6ucVAMTSV1z38TUHIY8WIYAebnw3oNPdq2aYqkOYEkMGRNc4HBdZw",
-	"f3wt7heXiv39MHmXivc3AT/DKzfak45w0NpS5XH36G8OmDad4ChPFXdu/n1IDqlB5zDIsE0GYnUY9XQK",
-	"CAEb5n1S7fqDeMNel1SSp6GaZ2V8Kjp9+vrw1MT3padkHtY/IWGs8/KuDUGOR/yf7Xs7sPzHp6LcAIzo",
-	"ZL8NwyBgn0187v8dAA==",
+	"1FZfb9s2EP8qB65AW0ySnWXAMO8pTVwkQJAWcYMO67L4LJ4tLhSp8qgkXuDvPpCyLVu214cAA/pmUeTp",
+	"9++Ofha5LStryHgWg2dRocOSPLn4NHzyZFhZE58kce5U5ZU1YiBObVliyhROeJJgsCQGOwVaHwJvQVuU",
+	"gB401nmRQVsR0FF8SxKUAZRShcrhjC8sU1h8d/3h82h4/f7m8vLubPj+5Oby093w90/Dq9HFh6vRRjWY",
+	"kDKzVbmyZg/0pNiHIr4gGLegxjC1WpJbvZLoEaRylHvr5tmfRiSCniptJYnBFDVTIlQg/LUmNxeJCETF",
+	"QLQVRSI4L6jEIJLyVC6V9J5cOPjXF0z/OUn/6Ke/Znfp7Y+vRCL8vApF2DtlZmKxXkDncB6e2c91WJha",
+	"V4bncwrUdm24rhsaTByFeFS+AIQHxWqiCR6VkfYRlGFPKIM9BaHUxJwBnNEUa+2jT/ukPh+enA3PGkn2",
+	"SVA0mDbpL2lMrNWERiwWi0U4O7W7yN85+8jkUuQ05Mg9qJwGIScmL4hh0rxmsAYklWgkPCgEnJHx6fIl",
+	"QFimp8oyMRDmxUqH1wynZx/hM01GNr8nD2RkZZXxDRuvvKYWw7TWGk4+XohEPJDjBl8/O8r6QXpbkcFK",
+	"iYE4zvpZXyTB2yKa3MutMZT78HtGfpfkTTVzKClKjBtwKmefFMlm2aGRttTzNOgqOxRWwOHNOar72qC3",
+	"LgHKZhmMHxVX81TW7NOj4+Nfxm8zEeE6DJ+/kLFNI8Cl1aOmtEi2Gv3Ls3jlaCoG4odeOw567ZbeMn2L",
+	"5Js7N0bG4jYRjriyhimqddQ/2lWo1aRutAKu85yYp7UWIT1clyW6eculGREEsuG0Ssq6BbaNf7NOlJqC",
+	"sR5cbYwys7ex+MrA3vPy9BWWtHiJnQHZf/n4Wxvxzb7dBnfQxwBPHnRxG2zYGzo+fKajUbbq6JDktqE3",
+	"NBDBu6+1cmHoeFfTZpfvnW0HRtsi+f7ShUsHX5SsglD7YiNK24aex9enBeX3osPkp35/l8momZCgGJrK",
+	"8w7+piDksWJEsITNB+N8knv10GYwXuEJIIOjyrpwq0/mMN4euavNWrEf7+b0UvFqyvABXrk1nkyEg1Wl",
+	"VR5P9/7mgOl53136jdsykO2KtcGoo1NACNgw75Jq96/F250MkjR52vOPSMdraKOrX6+vsXh3dZTMw/49",
+	"EsY6L+/xEOT4if+z2W93LP95X5QbgBGd7LZhWATssol/Jf4dAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

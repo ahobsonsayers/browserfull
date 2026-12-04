@@ -21,6 +21,7 @@ paths:
       operationId: connectDefaultSession
       parameters:
         - $ref: "#/components/parameters/Headed"
+        - $ref: "#/components/parameters/Extensions"
       responses:
         "101":
           description: WebSocket upgrade successful
@@ -39,6 +40,7 @@ paths:
             type: string
             pattern: "^[a-zA-Z0-9_-]+$"
         - $ref: "#/components/parameters/Headed"
+        - $ref: "#/components/parameters/Extensions"
       responses:
         "101":
           description: WebSocket upgrade successful
@@ -79,10 +81,26 @@ components:
   parameters:
     Headed:
       name: headed
-      in: query
-      required: false
       description: >
         Run the session with a visible window instead of headless. 
-        Defaults to BROWSERFULL_DEFAULT_HEADED. 
+        Defaults to BROWSERFULL_DEFAULT_HEADED.
+      in: query
+      required: false
       schema:
         type: boolean
+
+    Extensions:
+      name: extensions
+      description: >
+        Comma-separated names of extensions to load at lauch.
+        Extensions are loaded in addition to those in BROWSERFULL_DEFAULT_EXTENSIONS.
+        Extension being loaded must exist in the `extensions` folder in the data directory.
+      in: query
+      style: form
+      explode: false
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          pattern: "^[a-zA-Z0-9._-]+$"
