@@ -39,6 +39,7 @@ scripts/entrypoint.sh  starts Xvfb :99 in the Docker image, then execs the serve
 - A normal endpoint is a method on `Server` named after the generated `operationId`. A WebSocket endpoint must be overridden on `ServerOverrides`, because it needs the raw `http.ResponseWriter`.
 - WebSocket upgrades only work over HTTP GET (RFC 6455). Keep `/connect` routes declared as `get`; a POST yields 405 before the handler runs.
 - `sessionName` must match `^[a-zA-Z0-9_-]+$`. This is enforced by the OpenAPI validation middleware, not by handler code.
+- Both `/connect` endpoints take `?extensions=name1,name2`, loaded in addition to `BROWSERFULL_DEFAULT_EXTENSIONS`. Names resolve only against `<DataDir>/extensions/`, so a client cannot point the browser at an arbitrary path; unknown names are logged and skipped. Extensions are launch-time only.
 - Use `api.GetSpec()`; `GetSwagger()` is deprecated.
 - The API routes are registered before the dashboard proxy, but `/api/*`, `/_next/*`, and `/favicon*` are reserved for the dashboard. `TestNoPathCollisionWithDashboard` fails if an API path uses those prefixes.
 
@@ -53,6 +54,7 @@ The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the pro
 - Session metadata is read from `<DataDir>/<session>.{pid,engine,stream,version}` files, not from CLI JSON. The CDP URL comes from `agent-browser get cdp-url --json`, parsed with `gjson` at `data.cdpUrl`.
 - Use `gjson` for all CLI JSON parsing; check `Result.Type` / `IsArray()` instead of unmarshalling into structs.
 - `Launch` drops headed mode and logs a line when `DISPLAY` is unset, because Chrome refuses to start without one.
+- `Launch` appends one `--extension <path>` per entry in `LaunchOptions.ExtensionPaths`. Each path must be an unpacked extension folder with a `manifest.json`.
 
 ## Configuration
 
@@ -63,6 +65,9 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 - `BROWSERFULL_ALLOWED_ORIGINS` — comma-separated WebSocket origin hostnames; `*` disables origin checking
 - `BROWSERFULL_BROWSER_EXECUTABLE_PATH` — optional browser binary passed to agent-browser
 - `BROWSERFULL_DEFAULT_HEADED` — default `false`; per-request `?headed=` overrides it at launch time only
+- `BROWSERFULL_DEFAULT_EXTENSIONS` — comma-separated extension folder names under `<DataDir>/extensions/`, loaded into every session. `Validate()` resolves each name at startup, so a typo stops the server instead of breaking connects
+
+`Config.Headed` and `Config.ExtensionPaths` turn the configured defaults plus the request params into the launch values; `ExtensionPaths` logs and skips names that do not resolve.
 
 `main.go` also calls `godotenv.Load()`, so a `.env` file in the working directory is loaded automatically (it is gitignored).
 

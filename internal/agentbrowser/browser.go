@@ -46,7 +46,8 @@ func New(cfg *config.Config) (*Client, error) {
 }
 
 type LaunchOptions struct {
-	Headed bool
+	Headed         bool
+	ExtensionPaths []string
 }
 
 func (o LaunchOptions) validate() LaunchOptions {
@@ -64,6 +65,9 @@ func (c *Client) Launch(sessionName string, opts LaunchOptions) (*SessionInfo, e
 	runArgs := []string{"open", "about:blank", "--session", sessionName, "--json"}
 	if opts.Headed {
 		runArgs = append(runArgs, "--headed")
+	}
+	for _, extension := range opts.ExtensionPaths {
+		runArgs = append(runArgs, "--extension", extension)
 	}
 
 	_, err := c.runCmd(runArgs...)
