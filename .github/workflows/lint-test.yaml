@@ -61,39 +61,14 @@ jobs:
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Setup node
+        uses: actions/setup-node@v4
+
+      - name: Install agent-browser
+        run: npm install -g agent-browser
+
       - name: Download dependencies
         run: go mod download
 
       - name: Run test
         run: task test
-
-  frontend:
-    name: Lint Frontend
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-
-      - name: Setup bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - name: Setup task
-        uses: arduino/setup-task@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install dependencies
-        run: task fe:install
-
-      - name: Run lint
-        run: task fe:lint:ci
-
-      - name: Run build
-        run: task fe:build

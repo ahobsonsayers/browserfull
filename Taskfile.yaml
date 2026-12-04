@@ -1,11 +1,6 @@
 # Docs: https://taskfile.dev/#/usage
 version: "3"
 
-includes:
-  fe:
-    taskfile: ./frontend/Taskfile.yaml
-    dir: ./frontend
-
 tasks:
   install:
     cmds:
@@ -27,7 +22,7 @@ tasks:
     aliases:
       - gen
     cmds:
-      - go tool oapi-codegen -config oapi.config.yaml schema/openapi.yaml
+      - go tool oapi-codegen -config oapi.config.yaml openapi.yaml
 
   test:
     cmds:
@@ -39,31 +34,22 @@ tasks:
       - task: test
 
   build:
-    deps: [fe:build]
     cmds:
       - go build -v -o ./bin/browserfull ./cmd/browserfull
+
+  build:docker:
+    cmds:
+      - docker build . --tag browserfull
 
   run:
     cmds:
       - go run ./cmd/browserfull {{.CLI_ARGS}}
 
-  run:server:
-    cmds:
-      - go run ./cmd/browserfull serve {{.CLI_ARGS}}
-
-  run:worker:
-    cmds:
-      - go run ./cmd/browserfull work {{.CLI_ARGS}}
-
-  docker:build:
-    cmds:
-      - docker build . --tag browserfull
-
-  docker:run:
-    deps: [docker:build]
+  run:docker:
+    deps: [build:docker]
     cmds:
       - |
         docker run --rm \
           --name browserfull \
           -p 8080:8080 \
-          browserfull serve --port 8080
+          browserfull

@@ -8,6 +8,10 @@ on:
         description: Docker Image Tag(s)
         type: string
         default: develop
+      app-version:
+        description: App version (defaults to the latest git tag, else dev-<commit>)
+        type: string
+        default: ""
 
   # Workflow Invocation
   workflow_call:
@@ -16,6 +20,10 @@ on:
         description: Docker Image Tag(s)
         type: string
         required: true
+      app-version:
+        description: App version (defaults to the latest git tag, else dev-<commit>)
+        type: string
+        default: ""
 
 jobs:
   get-tags:
@@ -29,16 +37,34 @@ jobs:
       tags: ${{ steps.get-tags.outputs.tags }}
 
     steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Get tags
         id: get-tags
         run: |
+          AGENT_BROWSER_VERSION=$(grep '^ARG AGENT_BROWSER_VERSION=' Dockerfile | cut -d '=' -f2)
+          CLEARCOTE_VERSION=$(grep '^ARG CLEARCOTE_VERSION=' Dockerfile | cut -d '=' -f2)
+          APP_VERSION="$INPUT_APP_VERSION"
+          if [ -z "$APP_VERSION" ]; then
+            APP_VERSION=$(git describe --tags --exact-match 2>/dev/null || echo "dev-$(git rev-parse --short HEAD)")
+          fi
+
           {
             echo "tags<<EOF"
             echo "$INPUT_TAGS" | tr ',' '\n'
+            echo "${APP_VERSION}-ab${AGENT_BROWSER_VERSION}-cc${CLEARCOTE_VERSION}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
+
+          echo "App version: $APP_VERSION"
+          echo "agent-browser: $AGENT_BROWSER_VERSION"
+          echo "clearcote: $CLEARCOTE_VERSION"
         env:
           INPUT_TAGS: ${{ inputs.tags }}
+          INPUT_APP_VERSION: ${{ inputs.app-version }}
 
   build-push:
     name: Build and Push
@@ -48,3 +74,4 @@ jobs:
     with:
       image-name: arranhs/browserfull
       image-tags: ${{ needs.get-tags.outputs.tags }}
+      skip-arm-build: true # clearcote publishes amd64-only images

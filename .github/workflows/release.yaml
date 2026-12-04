@@ -60,3 +60,4 @@ jobs:
     secrets: inherit
     with:
       tags: latest,${{ needs.create-release.outputs.tag }}
+      app-version: ${{ needs.create-release.outputs.tag }}
