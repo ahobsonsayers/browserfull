@@ -20,6 +20,10 @@ RUN go build -v -o ./bin/ .
 FROM debian:stable-slim
 
 ENV HOME=/browserfull
+ENV DISPLAY=:99
+
+# --test-type drops the infobar --no-sandbox raises in a headed window
+ENV AGENT_BROWSER_ARGS=--test-type
 
 ENV BROWSERFULL_ALLOWED_ORIGINS=*
 ENV BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome
@@ -30,7 +34,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates \
     tini \
-    # Chromium runtime libraries and fonts, matching the clearcote image
+    xvfb \
+    # Chromium runtime libraries and fonts
+    # Matches the clearcote image
     fonts-ipafont-gothic \
     fonts-liberation \
     fonts-noto-color-emoji \
@@ -89,11 +95,12 @@ COPY --from=clearcote --chown=browser:browser /opt/xdg-cache/clearcote/v*/browse
 
 # Install browserfull
 COPY --from=builder --chown=browser:browser /app/bin/browserfull /usr/local/bin/browserfull
+COPY --chown=browser:browser scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER browser
 WORKDIR "$BROWSERFULL_DATA_DIR"
 
 EXPOSE 8080
 
-ENTRYPOINT ["tini", "--"]
+ENTRYPOINT ["tini", "--", "/usr/local/bin/entrypoint.sh"]
 CMD ["/usr/local/bin/browserfull"]
