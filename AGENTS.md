@@ -70,7 +70,7 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 
 - Bundles `agent-browser` (npm) and clearcote (open-source stealth Chromium). Both are pinned by the top-of-file `ARG AGENT_BROWSER_VERSION` / `ARG CLEARCOTE_VERSION`; the nightly `update.yaml` workflow bumps them. Never use `latest` or a floating tag.
 - `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome` makes clearcote the default browser; `BROWSERFULL_DATA_DIR=/data`.
-- Runs Xvfb on `:99` so `?headed=true` works without a host display. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar that `--no-sandbox` raises in a headed window.
+- Runs Xvfb on `:99` so `?headed=true` works without a host display; if Xvfb fails to start, the entrypoint unsets `DISPLAY` so launches fall back to headless. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar that `--no-sandbox` raises in a headed window.
 
 ## Conventions
 
