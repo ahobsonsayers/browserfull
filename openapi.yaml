@@ -13,14 +13,18 @@ paths:
       responses:
         "200":
           description: Service is healthy
+
   /connect:
     get:
       summary: Connect to the default browser session CDP WebSocket (launches if not running)
       description: Upgrades to a WebSocket proxied to a randomly-named session's CDP endpoint (Haikunator, e.g. `wispy-dust-1337`).
       operationId: connectDefaultSession
+      parameters:
+        - $ref: "#/components/parameters/Headed"
       responses:
         "101":
           description: WebSocket upgrade successful
+
   /connect/{sessionName}:
     get:
       summary: Connect to a named browser session CDP WebSocket (launches if not running)
@@ -34,9 +38,11 @@ paths:
           schema:
             type: string
             pattern: "^[a-zA-Z0-9_-]+$"
+        - $ref: "#/components/parameters/Headed"
       responses:
         "101":
           description: WebSocket upgrade successful
+
   /sessions:
     get:
       summary: List active browser session names
@@ -51,6 +57,7 @@ paths:
                 type: array
                 items:
                   type: string
+
   /sessions/{sessionName}:
     delete:
       summary: Close a browser session
@@ -67,3 +74,15 @@ paths:
       responses:
         "204":
           description: Session closed
+
+components:
+  parameters:
+    Headed:
+      name: headed
+      in: query
+      required: false
+      description: >
+        Run the session with a visible window instead of headless. 
+        Defaults to BROWSERFULL_DEFAULT_HEADED. 
+      schema:
+        type: boolean

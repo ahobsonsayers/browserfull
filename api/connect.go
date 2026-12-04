@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/ahobsonsayers/browserfull/internal/agentbrowser"
 	"github.com/ahobsonsayers/browserfull/internal/proxy"
+	"github.com/samber/lo"
 
 	haikunator "github.com/atrox/haikunatorgo/v2"
 )
@@ -37,17 +39,26 @@ func (s Server) CloseSession(
 	return CloseSession204Response{}, nil
 }
 
-func (s ServerOverrides) ConnectDefaultSession(w http.ResponseWriter, r *http.Request) {
+func (s ServerOverrides) ConnectDefaultSession(
+	w http.ResponseWriter,
+	r *http.Request,
+	params ConnectDefaultSessionParams,
+) {
 	sessionName := sessionNameGenerator.Haikunate()
-	err := s.handleConnect(w, r, sessionName)
+	err := s.handleConnect(w, r, sessionName, params.Headed)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 }
 
-func (s ServerOverrides) ConnectNamedSession(w http.ResponseWriter, r *http.Request, sessionName string) {
-	err := s.handleConnect(w, r, sessionName)
+func (s ServerOverrides) ConnectNamedSession(
+	w http.ResponseWriter,
+	r *http.Request,
+	sessionName string,
+	params ConnectNamedSessionParams,
+) {
+	err := s.handleConnect(w, r, sessionName, params.Headed)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -55,14 +66,22 @@ func (s ServerOverrides) ConnectNamedSession(w http.ResponseWriter, r *http.Requ
 }
 
 func (s ServerOverrides) handleConnect(
-	w http.ResponseWriter, r *http.Request, sessionName string,
+	w http.ResponseWriter,
+	r *http.Request,
+	sessionName string,
+	paramHeaded *bool,
 ) error {
-	info, err := s.server.agentBrowser.Launch(sessionName)
+	info, err := s.server.agentBrowser.Launch(
+		sessionName,
+		agentbrowser.LaunchOptions{
+			Headed: lo.FromPtrOr(paramHeaded, s.server.config.DefaultHeaded),
+		},
+	)
 	if err != nil {
 		return fmt.Errorf("error launching browser session cdp: %w", err)
 	}
 
-	err = proxy.CDP(w, r, info.CDPURL, s.server.allowedOrigins)
+	err = proxy.CDP(w, r, info.CDPURL, s.server.config.AllowedOrigins)
 	if err != nil {
 		return fmt.Errorf("error proxying cdp: %w", err)
 	}
