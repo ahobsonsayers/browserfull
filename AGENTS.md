@@ -10,11 +10,11 @@ For any code or config change, review `README.md` and this file and update them 
 
 Use `task <task>` for common operations. Tools are declared in the `go.mod` `tool` directive, so always invoke them as `go tool <tool>` — never install them globally.
 
-- `task run` — run the server (`go run ./cmd/browserfull serve`)
+- `task run` — run the server (`go run ./cmd/browserfull`)
 - `task test` / `task test:clean` — run tests (clean clears the cache first)
 - `task lint` — `golangci-lint run --fix ./...`
 - `task format` — `gofumpt -l -w .`
-- `task generate` (`task gen`) — regenerate `api/api.gen.go` from `openapi.yaml`
+- `task generate` (`task gen`) — regenerate `server/server.gen.go` from `openapi.yaml`
 - `task build` — binary to `./bin/browserfull`; `task build:docker` / `task run:docker`
 
 `task test` is not hermetic: `TestAgentBrowserLaunch` and `TestListSessions` launch real browsers, so `agent-browser` and a browser must be on `$PATH`. They are slow. For a focused run (no task exists): `go test ./internal/proxy -run TestNewUpgrader`.
@@ -22,11 +22,11 @@ Use `task <task>` for common operations. Tools are declared in the `go.mod` `too
 ## Architecture
 
 ```
-cmd/browserfull/       urfave/cli/v3 CLI; `serve` loads .env, config, starts the dashboard, registers API + dashboard proxy, listens on 0.0.0.0:<port>
-api/                   generated strict server + handlers (connect.go, sessions.go, health.go)
-api/server.go          Server holds agentbrowser client + config; ServerOverrides adds raw-ResponseWriter handlers
-api/api.gen.go         GENERATED from openapi.yaml — never edit by hand
-api/middleware/        OpenAPI request validation + httplog request logger (includes the recoverer)
+cmd/browserfull/       urfave/cli/v3 CLI; the root command loads .env, config, starts the dashboard, registers API + dashboard proxy, listens on 0.0.0.0:<port>
+server/                generated strict server + handlers (connect.go, sessions.go, health.go)
+server/server.go       Server holds agentbrowser client + config; Overrides adds raw-ResponseWriter handlers
+server/server.gen.go   GENERATED from openapi.yaml — never edit by hand
+server/middleware/     OpenAPI request validation + httplog request logger (includes the recoverer)
 internal/agentbrowser  thin wrapper over the agent-browser CLI (launch, close, list, session metadata, dashboard)
 internal/config        env config + validation
 internal/proxy         CDP WebSocket proxy; dashboard HTTP reverse proxy
@@ -35,12 +35,12 @@ scripts/entrypoint.sh  starts Xvfb :99 in the Docker image, then execs the serve
 
 ## HTTP API and codegen
 
-- `openapi.yaml` is the source of truth. Edit it, then run `task generate`; do not hand-edit `api/api.gen.go`.
-- A normal endpoint is a method on `Server` named after the generated `operationId`. A WebSocket endpoint must be overridden on `ServerOverrides`, because it needs the raw `http.ResponseWriter`.
+- `openapi.yaml` is the source of truth. Edit it, then run `task generate`; do not hand-edit `server/server.gen.go`.
+- A normal endpoint is a method on `Server` named after the generated `operationId`. A WebSocket endpoint must be overridden on `Overrides`, because it needs the raw `http.ResponseWriter`.
 - WebSocket upgrades only work over HTTP GET (RFC 6455). Keep `/connect` routes declared as `get`; a POST yields 405 before the handler runs.
 - `sessionName` must match `^[a-zA-Z0-9_-]+$`. This is enforced by the OpenAPI validation middleware, not by handler code.
 - Both `/connect` endpoints take `?extensions=name1,name2`, loaded in addition to `BROWSERFULL_DEFAULT_EXTENSIONS`. Names resolve only against `<DataDir>/extensions/`, so a client cannot point the browser at an arbitrary path; unknown names are logged and skipped. Extensions are launch-time only.
-- Use `api.GetSpec()`; `GetSwagger()` is deprecated.
+- Use `server.GetSpec()`; `GetSwagger()` is deprecated.
 - The API routes are registered before the dashboard proxy, but `/api/*`, `/_next/*`, and `/favicon*` are reserved for the dashboard. `TestNoPathCollisionWithDashboard` fails if an API path uses those prefixes.
 
 ## Dashboard proxy

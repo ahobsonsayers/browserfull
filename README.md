@@ -161,7 +161,7 @@ Browserfull is a thin HTTP and WebSocket layer over `agent-browser`. A connect r
 You need Go 1.27+, [`agent-browser`](https://agent-browser.dev/) on your `PATH`, and a browser (`agent-browser install` downloads one).
 
 ```bash
-go run ./cmd/browserfull serve
+go run ./cmd/browserfull
 ```
 
 For development tasks and project structure, see [`AGENTS.md`](AGENTS.md) and the [`Taskfile`](Taskfile.yaml).

@@ -1,4 +1,4 @@
-package api
+package server
 
 import (
 	"context"
@@ -13,14 +13,14 @@ import (
 
 var sessionNameGenerator = haikunator.New()
 
-// ConnectDefaultSession is overridden by the ServerOverrides ConnectDefaultSession below
+// ConnectDefaultSession is overridden by the Overrides ConnectDefaultSession below
 func (Server) ConnectDefaultSession(
 	context.Context, ConnectDefaultSessionRequestObject,
 ) (ConnectDefaultSessionResponseObject, error) {
 	return nil, nil
 }
 
-// ConnectNamedSession is overridden by the ServerOverrides ConnectNamedSession below
+// ConnectNamedSession is overridden by the Overrides ConnectNamedSession below
 func (Server) ConnectNamedSession(
 	context.Context, ConnectNamedSessionRequestObject,
 ) (ConnectNamedSessionResponseObject, error) {
@@ -38,7 +38,7 @@ func (s Server) CloseSession(
 	return CloseSession204Response{}, nil
 }
 
-func (s ServerOverrides) ConnectDefaultSession(
+func (s Overrides) ConnectDefaultSession(
 	w http.ResponseWriter,
 	r *http.Request,
 	params ConnectDefaultSessionParams,
@@ -56,7 +56,7 @@ func (s ServerOverrides) ConnectDefaultSession(
 	}
 }
 
-func (s ServerOverrides) ConnectNamedSession(
+func (s Overrides) ConnectNamedSession(
 	w http.ResponseWriter,
 	r *http.Request,
 	sessionName string,
@@ -74,7 +74,7 @@ func (s ServerOverrides) ConnectNamedSession(
 	}
 }
 
-func (s ServerOverrides) handleConnect(
+func (s Overrides) handleConnect(
 	w http.ResponseWriter,
 	r *http.Request,
 	sessionName string,

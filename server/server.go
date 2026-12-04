@@ -1,4 +1,4 @@
-package api
+package server
 
 import (
 	"github.com/ahobsonsayers/browserfull/internal/agentbrowser"
@@ -14,15 +14,15 @@ type Server struct {
 
 var _ StrictServerInterface = Server{}
 
-// ServerOverrides is a type that handler overrides (with access
+// Overrides is a type that handler overrides (with access
 // to request and response types) can be defined on.
 // It satisfies the service interface by embedding another server interface
-type ServerOverrides struct {
+type Overrides struct {
 	ServerInterface
 	server Server
 }
 
-var _ ServerInterface = ServerOverrides{}
+var _ ServerInterface = Overrides{}
 
 func NewServer(agentBrowser *agentbrowser.Client, cfg *config.Config) ServerInterface {
 	// Create strict service
@@ -35,7 +35,7 @@ func NewServer(agentBrowser *agentbrowser.Client, cfg *config.Config) ServerInte
 	strictServer := NewStrictHandler(server, nil)
 
 	// Apply server overrides
-	overriddenServer := ServerOverrides{
+	overriddenServer := Overrides{
 		// strictServer wraps server's methods as standard http.Handler calls;
 		// server is kept for overrides that need the raw ResponseWriter/Request
 		ServerInterface: strictServer,

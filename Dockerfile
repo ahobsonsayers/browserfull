@@ -103,4 +103,4 @@ WORKDIR "$BROWSERFULL_DATA_DIR"
 EXPOSE 8080
 
 ENTRYPOINT ["tini", "--", "/usr/local/bin/entrypoint.sh"]
-CMD ["serve"]
+CMD ["/usr/local/bin/browserfull"]

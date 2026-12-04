@@ -11,11 +11,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ahobsonsayers/browserfull/api"
-	"github.com/ahobsonsayers/browserfull/api/middleware"
 	"github.com/ahobsonsayers/browserfull/internal/agentbrowser"
 	"github.com/ahobsonsayers/browserfull/internal/config"
 	"github.com/ahobsonsayers/browserfull/internal/proxy"
+	"github.com/ahobsonsayers/browserfull/server"
+	"github.com/ahobsonsayers/browserfull/server/middleware"
 	"github.com/go-chi/chi/v5"
 	"github.com/joho/godotenv"
 	"github.com/urfave/cli/v3"
@@ -57,7 +57,7 @@ func serve(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	openapiSpec, err := api.GetSpec()
+	openapiSpec, err := server.GetSpec()
 	if err != nil {
 		return fmt.Errorf("failed to load openapi spec: %w", err)
 	}
@@ -78,8 +78,8 @@ func serve(ctx context.Context, cmd *cli.Command) error {
 	// Register api routes on group so take priority if matched
 	router.Group(func(r chi.Router) {
 		r.Use(middleware.OpenAPIValidation("/", openapiSpec))
-		server := api.NewServer(ab, cfg)
-		api.HandlerFromMux(server, r)
+		apiServer := server.NewServer(ab, cfg)
+		server.HandlerFromMux(apiServer, r)
 	})
 
 	// Serve dashboard only on its known paths

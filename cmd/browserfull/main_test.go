@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRootCommandRun(t *testing.T) {
-	err := rootCmd.Run(context.Background(), []string{"browserfull"})
+func TestRootCommandHelp(t *testing.T) {
+	err := rootCmd.Run(context.Background(), []string{"browserfull", "--help"})
 	require.NoError(t, err)
 }
