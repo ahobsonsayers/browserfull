@@ -2,6 +2,7 @@ package agentbrowser
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,12 +45,28 @@ func New(cfg *config.Config) (*Client, error) {
 	}, nil
 }
 
-func (c *Client) Launch(sessionName string) (*SessionInfo, error) {
-	_, err := c.runCmd(
-		"open", "about:blank",
-		"--session", sessionName,
-		"--json",
-	)
+type LaunchOptions struct {
+	Headed bool
+}
+
+func (o LaunchOptions) validate() LaunchOptions {
+	if o.Headed && os.Getenv("DISPLAY") == "" {
+		slog.Info("headed requested but DISPLAY is not set. launching headless")
+		o.Headed = false
+	}
+
+	return o
+}
+
+func (c *Client) Launch(sessionName string, opts LaunchOptions) (*SessionInfo, error) {
+	opts = opts.validate()
+
+	runArgs := []string{"open", "about:blank", "--session", sessionName, "--json"}
+	if opts.Headed {
+		runArgs = append(runArgs, "--headed")
+	}
+
+	_, err := c.runCmd(runArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to launch browser: %w", err)
 	}

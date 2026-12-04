@@ -15,6 +15,9 @@ type Config struct {
 	AllowedOrigins  []string `env:"BROWSERFULL_ALLOWED_ORIGINS"`
 	BrowserExecPath string   `env:"BROWSERFULL_BROWSER_EXECUTABLE_PATH"`
 	DataDir         string   `env:"BROWSERFULL_DATA_DIR,default=$HOME/.browserfull"`
+
+	// Env vars for defaults
+	DefaultHeaded bool `env:"BROWSERFULL_DEFAULT_HEADED"`
 }
 
 func Load() (*Config, error) {
