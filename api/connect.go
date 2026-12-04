@@ -7,7 +7,6 @@ import (
 
 	"github.com/ahobsonsayers/browserfull/internal/agentbrowser"
 	"github.com/ahobsonsayers/browserfull/internal/proxy"
-	"github.com/samber/lo"
 
 	haikunator "github.com/atrox/haikunatorgo/v2"
 )
@@ -45,7 +44,12 @@ func (s ServerOverrides) ConnectDefaultSession(
 	params ConnectDefaultSessionParams,
 ) {
 	sessionName := sessionNameGenerator.Haikunate()
-	err := s.handleConnect(w, r, sessionName, params.Headed)
+	err := s.handleConnect(
+		w, r,
+		sessionName,
+		params.Headed,
+		params.Extensions,
+	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -58,7 +62,12 @@ func (s ServerOverrides) ConnectNamedSession(
 	sessionName string,
 	params ConnectNamedSessionParams,
 ) {
-	err := s.handleConnect(w, r, sessionName, params.Headed)
+	err := s.handleConnect(
+		w, r,
+		sessionName,
+		params.Headed,
+		params.Extensions,
+	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -70,11 +79,13 @@ func (s ServerOverrides) handleConnect(
 	r *http.Request,
 	sessionName string,
 	paramHeaded *bool,
+	paramExtensions *[]string,
 ) error {
 	info, err := s.server.agentBrowser.Launch(
 		sessionName,
 		agentbrowser.LaunchOptions{
-			Headed: lo.FromPtrOr(paramHeaded, s.server.config.DefaultHeaded),
+			Headed:         s.server.config.Headed(paramHeaded),
+			ExtensionPaths: s.server.config.ExtensionPaths(paramExtensions),
 		},
 	)
 	if err != nil {
