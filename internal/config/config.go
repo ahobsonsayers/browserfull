@@ -66,35 +66,34 @@ func (c *Config) ConfigFilePath() string {
 	return filepath.Join(c.DataDir, defaultConfigFileName)
 }
 
-// Headed resolves the default headed mode and param
-// value to the actual headed mode to use.
+// Headed resolves the default headed mode and requested
+// headed mode to the actual headed mode to use.
 func (c *Config) Headed(headedParam *bool) bool {
 	return lo.FromPtrOr(headedParam, c.DefaultHeaded)
 }
 
-// ExtensionPaths resolves the default extensions and param values
-// to the paths of extensions paths to use.
-// Extensions that do not resolve are logged and skipped.
+// ExtensionPaths resolves the default extensions and requested extensions to
+// their directories. Names that do not resolve are logged and skipped.
 func (c *Config) ExtensionPaths(paramExtensions *[]string) []string {
-	extentensionNames := slices.Concat(c.DefaultExtensions, lo.FromPtr(paramExtensions))
-	extentensionNames = lo.Uniq(extentensionNames)
+	extensionNames := slices.Concat(c.DefaultExtensions, lo.FromPtr(paramExtensions))
+	extensionNames = lo.Uniq(extensionNames)
 
-	extentensionPaths := make([]string, 0, len(extentensionNames))
-	for _, extentensionName := range extentensionNames {
-		path, err := c.ExtensionPath(extentensionName)
+	extensionPaths := make([]string, 0, len(extensionNames))
+	for _, extensionName := range extensionNames {
+		path, err := c.ExtensionPath(extensionName)
 		if err != nil {
 			slog.Warn(
 				"skipping extension",
-				"name", extentensionName,
+				"name", extensionName,
 				"error", err,
 			)
 			continue
 		}
 
-		extentensionPaths = append(extentensionPaths, path)
+		extensionPaths = append(extensionPaths, path)
 	}
 
-	return extentensionPaths
+	return extensionPaths
 }
 
 // ExtensionPath returns the directory of an unpacked extension in the data
