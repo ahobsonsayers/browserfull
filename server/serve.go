@@ -62,7 +62,7 @@ func Start(ctx context.Context, cfg *config.Config) error {
 func newRouter(cfg *config.Config) (http.Handler, error) {
 	// Create router
 	router := chi.NewRouter()
-	router.Use(createLoggerMiddleware())
+	router.Use(Logger("browserfull"))
 
 	// Create agent-browser instance
 	ab, err := agentbrowser.New(cfg)
@@ -76,14 +76,16 @@ func newRouter(cfg *config.Config) (http.Handler, error) {
 		return nil, fmt.Errorf("failed to start dashboard: %w", err)
 	}
 
-	openapiValidationMiddleware, err := createOapiValidationMiddleware()
+	spec, err := GetSpec()
 	if err != nil {
-		return nil, fmt.Errorf("failed to create openapi validation middleware: %w", err)
+		return nil, fmt.Errorf("failed to load openapi spec: %w", err)
 	}
+
+	validationMiddleware := OpenAPIValidation("/", spec)
 
 	// Register api routes on a group so they take priority over the dashboard paths
 	router.Group(func(r chi.Router) {
-		r.Use(openapiValidationMiddleware)
+		r.Use(validationMiddleware)
 		apiServer := NewServer(ab, cfg)
 		HandlerFromMux(apiServer, r)
 	})
