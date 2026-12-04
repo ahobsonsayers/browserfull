@@ -80,7 +80,52 @@ curl -X DELETE http://localhost:8080/sessions/my-session
 | `DELETE` | `/sessions/{sessionName}` | Close a session                                    |
 | `GET`    | `/health`                 | Health check                                       |
 
-Both connect endpoints accept `?headed=true|false`.
+Both connect endpoints accept `?headed=true|false` and `?extensions=name1,name2`.
+
+## Extensions
+
+Sessions can load Chrome extensions. Put each extension **unpacked** in `<data dir>/extensions/<name>/` — the folder that holds `manifest.json` (a `manifest.json` MUST be present):
+
+```
+~/.browserfull/extensions/
+├── ublock-origin/
+└── grammarly/
+```
+
+`BROWSERFULL_DEFAULT_EXTENSIONS` loads extensions into every session; `?extensions=name1,name2` adds them for one session. Unknown names are skipped with a log line. Like `?headed`, extensions apply when the session launches.
+
+With Docker, mount the folder:
+
+```bash
+docker run --rm -p 8080:8080 -v "$PWD/extensions:/data/extensions" arranhs/browserfull
+```
+
+<details>
+<summary>Where to get an extension</summary>
+
+Open-source ones (uBlock Origin, for example) ship on GitHub: download a release or clone the repo, and copy the folder that holds `manifest.json`.
+
+For everything else, copy the extension from a Chrome profile that already has it installed:
+
+```bash
+# Linux: ~/.config/google-chrome/Default/Extensions
+# macOS: ~/Library/Application Support/Google/Chrome/Default/Extensions
+cp -r ~/.config/google-chrome/Default/Extensions/<extension-id>/<version> \
+  ~/.browserfull/extensions/<name>
+```
+
+The extension ID and version are the folder names under `Default/Extensions/`.
+
+If you have a `.crx`, unpack it. `unzip` warns "extra bytes at beginning" and exits 1 because of the CRX header; the files still extract:
+
+```bash
+mkdir -p ~/.browserfull/extensions/<name>
+unzip -oq extension.crx -d ~/.browserfull/extensions/<name>
+```
+
+Either way, check that `<name>/manifest.json` exists. Extensions need a local Chromium-based browser, so they do not work with remote CDP targets or Lightpanda.
+
+</details>
 
 ## Configuration
 
@@ -93,6 +138,7 @@ Set these environment variables on the container:
 | `BROWSERFULL_ALLOWED_ORIGINS`         | _none_               | Comma-separated WebSocket origin hostnames; `*` allows all |
 | `BROWSERFULL_BROWSER_EXECUTABLE_PATH` | _auto_               | Browser binary to launch                                   |
 | `BROWSERFULL_DEFAULT_HEADED`          | `false`              | Start sessions with a visible window                       |
+| `BROWSERFULL_DEFAULT_EXTENSIONS`      | _none_               | Comma-separated extension names to load in every session   |
 
 The Docker image already sets `BROWSERFULL_DATA_DIR=/data`, `BROWSERFULL_ALLOWED_ORIGINS=*`, and `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome`, so it works out of the box.
 
