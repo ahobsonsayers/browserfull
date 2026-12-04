@@ -8,8 +8,8 @@ import (
 // Server is the type that all handlers are defined on as methods
 // It holds the service state and satisfies the strict server interface
 type Server struct {
-	agentBrowser   *agentbrowser.Client
-	allowedOrigins []string
+	agentBrowser *agentbrowser.Client
+	config       *config.Config
 }
 
 var _ StrictServerInterface = Server{}
@@ -27,8 +27,8 @@ var _ ServerInterface = ServerOverrides{}
 func NewServer(agentBrowser *agentbrowser.Client, cfg *config.Config) ServerInterface {
 	// Create strict service
 	server := Server{
-		agentBrowser:   agentBrowser,
-		allowedOrigins: cfg.AllowedOrigins,
+		agentBrowser: agentBrowser,
+		config:       cfg,
 	}
 
 	// Convert to none strict server
