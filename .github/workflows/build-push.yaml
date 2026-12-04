@@ -74,3 +74,4 @@ jobs:
     with:
       image-name: arranhs/browserfull
       image-tags: ${{ needs.get-tags.outputs.tags }}
+      skip-arm-build: true # clearcote publishes amd64-only images

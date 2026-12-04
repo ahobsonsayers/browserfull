@@ -101,6 +101,8 @@ Loaded from environment variables via `go-envconfig` (`internal/config/config.go
 - `BROWSERFULL_BROWSER_EXECUTABLE_PATH` — optional; sets `AGENT_BROWSER_EXECUTABLE_PATH` to point agent-browser at a custom browser binary (e.g. the bundled clearcote in Docker).
 - `go-envconfig` runs default values through `os.Expand`, so `$HOME` in the `default=` tag works.
 
+`main.go` also calls `godotenv.Load()`, so a `.env` file in the working directory is loaded automatically (it is gitignored).
+
 ## Skills
 
 - `skills/browserfull/SKILL.md` — agent skill for using Browserfull (connect URL, sessions, close). Generic server knowledge sits in the root file; tool-specific attach/close mechanics live in `references/agent-browser.md` and `references/browser-use.md`. It intentionally contains no agent-browser or browser-use command knowledge: it always instructs loading the tool's skill. Tool selection follows what is installed; both or neither defaults to agent-browser. When skills are missing it offers `npx skills add https://github.com/vercel-labs/agent-browser --skill agent-browser` or `uv tool install browser-use && browser-use skill install` after user approval. If you change API endpoints or behavior, update the skill and its references to match.
@@ -119,7 +121,7 @@ Loaded from environment variables via `go-envconfig` (`internal/config/config.go
 Workflows for the Docker image live in this repo; the build and dependency-bump jobs call the reusable workflows in [`ahobsonsayers/github-workflows`](https://github.com/ahobsonsayers/github-workflows) (`docker-build-push.yaml`, `docker-update-app-version.yaml`) at `@main`. They need the repo **variable** `DOCKER_REGISTRY_USERNAME` and **secret** `DOCKER_REGISTRY_PASSWORD` (Docker Hub); callers pass `secrets: inherit`.
 
 - **PRs** (`.github/workflows/pull-request.yaml`): lint (golangci-lint-action) + test (`task test`) via reusable `lint-test.yaml`.
-- **Main** (`.github/workflows/main.yaml`): on push to main, and nightly at 03:00 UTC → lint-test → build and push `arranhs/browserfull` tagged `latest`, `develop`, commit SHA, and the combined version tag.
+- **Main** (`.github/workflows/main.yaml`): on push to main, and nightly at 03:00 UTC → lint-test → build and push `arranhs/browserfull` tagged `latest`, `develop`, commit SHA, and the combined version tag. The build passes `skip-arm-build: true` because clearcote publishes amd64-only images, so the arm64 leg fails with `no match for platform in manifest`; drop the flag once clearcote ships arm64.
 - **Dependency update** (`.github/workflows/update.yaml`): nightly at 02:00 UTC → bumps `ARG AGENT_BROWSER_VERSION` (npm) and `ARG CLEARCOTE_VERSION` (latest GitHub release tag, which Clearcote also publishes as a Docker Hub tag) in the Dockerfile and commits to main. A `GITHUB_TOKEN` push does not trigger `main.yaml`, which is why the build runs an hour later.
 - **Releases** (`.github/workflows/release.yaml`): manual workflow dispatch with semver bump; creates annotated git tag, GitHub release, then builds/pushes tagged `latest` + the new version tag.
 - **Image tags** (computed in `build-push.yaml`): `latest`, caller-supplied tags, and always `<app-version>-ab<agent-browser>-cc<clearcote>` — e.g. `v0.3.0-ab0.43.0-cc0.1.0-pre.25`. App version is the `app-version` input (release), else the tag on the built commit, else `dev-<short sha>`. Untagged commits never reuse an earlier tag, so a combination tag always names the code it contains.
