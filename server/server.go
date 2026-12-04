@@ -14,15 +14,15 @@ type Server struct {
 
 var _ StrictServerInterface = Server{}
 
-// Overrides is a type that handler overrides (with access
+// ServerOverrides is a type that handler overrides (with access
 // to request and response types) can be defined on.
 // It satisfies the service interface by embedding another server interface
-type Overrides struct {
+type ServerOverrides struct { //nolint:revive
 	ServerInterface
 	server Server
 }
 
-var _ ServerInterface = Overrides{}
+var _ ServerInterface = ServerOverrides{}
 
 func NewServer(agentBrowser *agentbrowser.Client, cfg *config.Config) ServerInterface {
 	// Create strict service
@@ -35,7 +35,7 @@ func NewServer(agentBrowser *agentbrowser.Client, cfg *config.Config) ServerInte
 	strictServer := NewStrictHandler(server, nil)
 
 	// Apply server overrides
-	overriddenServer := Overrides{
+	overriddenServer := ServerOverrides{
 		// strictServer wraps server's methods as standard http.Handler calls;
 		// server is kept for overrides that need the raw ResponseWriter/Request
 		ServerInterface: strictServer,

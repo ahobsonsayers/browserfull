@@ -22,11 +22,12 @@ Use `task <task>` for common operations. Tools are declared in the `go.mod` `too
 ## Architecture
 
 ```
-cmd/browserfull/       urfave/cli/v3 CLI; the root command loads .env, config, starts the dashboard, registers API + dashboard proxy, listens on 0.0.0.0:<port>
+cmd/browserfull/       urfave/cli/v3 CLI; the root command loads config and calls server.Start
 server/                generated strict server + handlers (connect.go, sessions.go, health.go)
-server/server.go       Server holds agentbrowser client + config; Overrides adds raw-ResponseWriter handlers
+server/server.go       Server holds agentbrowser client + config; ServerOverrides adds raw-ResponseWriter handlers
 server/server.gen.go   GENERATED from openapi.yaml — never edit by hand
-server/middleware/     OpenAPI request validation + httplog request logger (includes the recoverer)
+server/serve.go        newRouter builds the chi tree; Start launches the dashboard and serves until the context is cancelled
+server/middleware.go   OpenAPI request validation + httplog request logger (includes the recoverer)
 internal/agentbrowser  thin wrapper over the agent-browser CLI (launch, close, list, session metadata, dashboard)
 internal/config        env config + validation
 internal/proxy         CDP WebSocket proxy; dashboard HTTP reverse proxy
@@ -36,7 +37,7 @@ scripts/entrypoint.sh  starts Xvfb :99 in the Docker image, then execs the serve
 ## HTTP API and codegen
 
 - `openapi.yaml` is the source of truth. Edit it, then run `task generate`; do not hand-edit `server/server.gen.go`.
-- A normal endpoint is a method on `Server` named after the generated `operationId`. A WebSocket endpoint must be overridden on `Overrides`, because it needs the raw `http.ResponseWriter`.
+- A normal endpoint is a method on `Server` named after the generated `operationId`. A WebSocket endpoint must be overridden on `ServerOverrides`, because it needs the raw `http.ResponseWriter`.
 - WebSocket upgrades only work over HTTP GET (RFC 6455). Keep `/connect` routes declared as `get`; a POST yields 405 before the handler runs.
 - `sessionName` must match `^[a-zA-Z0-9_-]+$`. This is enforced by the OpenAPI validation middleware, not by handler code.
 - Both `/connect` endpoints take `?extensions=name1,name2`, loaded in addition to `BROWSERFULL_DEFAULT_EXTENSIONS`. Names resolve only against `<DataDir>/extensions/`, so a client cannot point the browser at an arbitrary path; unknown names are logged and skipped. Extensions are launch-time only.
@@ -69,7 +70,7 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 
 `Config.Headed` and `Config.ExtensionPaths` turn the configured defaults plus the request params into the launch values; `ExtensionPaths` logs and skips names that do not resolve.
 
-`serve` also calls `godotenv.Load()`, so a `.env` file in the working directory is loaded automatically (it is gitignored).
+`main` calls `godotenv.Load()` before flag parsing, so a `.env` file in the working directory is loaded automatically (it is gitignored) and its `BROWSERFULL_PORT` feeds `--port`.
 
 ## Docker image
 
