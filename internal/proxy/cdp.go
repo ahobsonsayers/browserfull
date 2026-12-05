@@ -34,6 +34,8 @@ func CDP(
 			// endpoint doesn't reject the connection. Our upgrader origin
 			// check still runs against the inbound request.
 			out.Del("Origin")
+			// Chrome 151+ rejects a forwarded Host. Let the dialer set it.
+			out.Del("Host")
 		},
 		Backend: func(_ *http.Request) *url.URL {
 			return parsedCDPUrl
