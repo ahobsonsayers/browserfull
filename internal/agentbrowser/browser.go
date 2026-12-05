@@ -1,6 +1,7 @@
 package agentbrowser
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/ahobsonsayers/browserfull/internal/config"
 	"github.com/tidwall/gjson"
@@ -88,7 +90,109 @@ func (c *Client) Close(sessionName string) error {
 		return fmt.Errorf("failed to close browser: %w", err)
 	}
 
+	_, err = c.removeSessionFiles(sessionName)
+	if err != nil {
+		slog.Warn("failed to remove session files", "session", sessionName, "error", err)
+	}
+
 	return nil
+}
+
+// Prune removes every file for a session whose pid is not alive. The
+// dashboard files and config.json are kept. Returns the session count.
+func (c *Client) Prune() (int, error) {
+	entries, err := os.ReadDir(c.cfg.DataDir)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read data dir '%s': %w", c.cfg.DataDir, err)
+	}
+
+	stale := make(map[string]bool)
+	removed := 0
+	for _, entry := range entries {
+		sessionName, ok := sessionNameOf(entry.Name())
+		if !ok || entry.IsDir() {
+			continue
+		}
+
+		isStale, checked := stale[sessionName]
+		if !checked {
+			isStale = c.sessionIsStale(sessionName)
+			stale[sessionName] = isStale
+			if isStale {
+				removed++
+			}
+		}
+
+		if !isStale {
+			continue
+		}
+
+		err = os.Remove(filepath.Join(c.cfg.DataDir, entry.Name()))
+		if err != nil {
+			return removed, fmt.Errorf("failed to remove '%s': %w", entry.Name(), err)
+		}
+	}
+
+	return removed, nil
+}
+
+func (c *Client) removeSessionFiles(sessionName string) (int, error) {
+	entries, err := os.ReadDir(c.cfg.DataDir)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read data dir '%s': %w", c.cfg.DataDir, err)
+	}
+
+	removed := 0
+	for _, entry := range entries {
+		name, ok := sessionNameOf(entry.Name())
+		if !ok || name != sessionName || entry.IsDir() {
+			continue
+		}
+
+		err = os.Remove(filepath.Join(c.cfg.DataDir, entry.Name()))
+		if err != nil {
+			return removed, fmt.Errorf("failed to remove '%s': %w", entry.Name(), err)
+		}
+		removed++
+	}
+
+	return removed, nil
+}
+
+func (c *Client) sessionIsStale(sessionName string) bool {
+	pidFile := filepath.Join(c.cfg.DataDir, sessionName+".pid")
+
+	pid, err := readIntFile(pidFile)
+	if err != nil {
+		return true
+	}
+
+	return !processAlive(pid)
+}
+
+// sessionNameOf splits "<session>.<ext>" and reports false for names that
+// do not belong to a session.
+func sessionNameOf(fileName string) (string, bool) {
+	if fileName == "config.json" {
+		return "", false
+	}
+
+	sessionName, extension, found := strings.Cut(fileName, ".")
+	if !found || sessionName == "" || extension == "" || sessionName == "dashboard" {
+		return "", false
+	}
+
+	return sessionName, true
+}
+
+func processAlive(pid int) bool {
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+
+	err = process.Signal(syscall.Signal(0))
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func (c *Client) ListSessions() ([]string, error) {
