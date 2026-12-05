@@ -16,4 +16,7 @@ if [ ! -e /tmp/.X11-unix/X99 ]; then
   unset DISPLAY
 fi
 
+# Drop pids left by the previous container
+rm -f "${BROWSERFULL_DATA_DIR:-/data}"/*.pid
+
 exec "$@"
