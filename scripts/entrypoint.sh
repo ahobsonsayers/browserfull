@@ -16,4 +16,7 @@ if [ ! -e /tmp/.X11-unix/X99 ]; then
   unset DISPLAY
 fi
 
+# PIDs are reused across containers; drop the previous dashboard pid
+rm -f "${BROWSERFULL_DATA_DIR:-/data}/dashboard.pid"
+
 exec "$@"

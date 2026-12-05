@@ -34,6 +34,10 @@ func CDP(
 			// endpoint doesn't reject the connection. Our upgrader origin
 			// check still runs against the inbound request.
 			out.Del("Origin")
+			// koding/websocketproxy copies the inbound Host onto the outbound
+			// handshake; Chrome 151+ rejects a Host that is not the DevTools
+			// listener, so let the dialer set it from the backend URL.
+			out.Del("Host")
 		},
 		Backend: func(_ *http.Request) *url.URL {
 			return parsedCDPUrl
