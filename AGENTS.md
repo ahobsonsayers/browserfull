@@ -53,6 +53,7 @@ The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the pro
 - `New` calls `exec.LookPath("agent-browser")`; the server will not start without the CLI on `$PATH`.
 - `runCmd` is the single exec helper. It creates `<DataDir>/config.json` if missing, then sets `AGENT_BROWSER_CONFIG=<DataDir>/config.json` and `AGENT_BROWSER_SOCKET_DIR=<DataDir>`.
 - Session metadata is read from `<DataDir>/<session>.{pid,engine,stream,version}` files, not from CLI JSON. The CDP URL comes from `agent-browser get cdp-url --json`, parsed with `gjson` at `data.cdpUrl`.
+- `agent-browser` never deletes session files. `Client.Prune` removes every `<session>.*` file whose pid is not alive, keeps `dashboard.*` and `config.json`, and runs once at startup and after each `Close`. There is no periodic sweep yet (issue #3).
 - Use `gjson` for all CLI JSON parsing; check `Result.Type` / `IsArray()` instead of unmarshalling into structs.
 - `Launch` drops headed mode and logs a line when `DISPLAY` is unset, because Chrome refuses to start without one.
 - `Launch` appends one `--extension <path>` per entry in `LaunchOptions.ExtensionPaths`. Each path must be an unpacked extension folder with a `manifest.json`.

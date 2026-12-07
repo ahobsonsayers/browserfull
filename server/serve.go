@@ -76,6 +76,15 @@ func newRouter(cfg *config.Config) (http.Handler, error) {
 		return nil, fmt.Errorf("failed to start dashboard: %w", err)
 	}
 
+	// Remove files left behind by sessions that are no longer running
+	removed, err := ab.Prune()
+	if err != nil {
+		return nil, fmt.Errorf("failed to prune stale sessions: %w", err)
+	}
+	if removed > 0 {
+		slog.Info("Removed stale session files", "sessions", removed)
+	}
+
 	spec, err := GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("failed to load openapi spec: %w", err)
