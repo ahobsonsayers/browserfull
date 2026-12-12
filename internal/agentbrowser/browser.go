@@ -48,6 +48,7 @@ func New(cfg *config.Config) (*Client, error) {
 type LaunchOptions struct {
 	Headed         bool
 	ExtensionPaths []string
+	ProfilePath    string
 }
 
 func (o LaunchOptions) validate() LaunchOptions {
@@ -68,6 +69,9 @@ func (c *Client) Launch(sessionName string, opts LaunchOptions) (*SessionInfo, e
 	}
 	for _, extension := range opts.ExtensionPaths {
 		runArgs = append(runArgs, "--extension", extension)
+	}
+	if opts.ProfilePath != "" {
+		runArgs = append(runArgs, "--profile", opts.ProfilePath)
 	}
 
 	_, err := c.runCmd(runArgs...)

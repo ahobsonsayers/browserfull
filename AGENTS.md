@@ -56,6 +56,7 @@ The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the pro
 - Use `gjson` for all CLI JSON parsing; check `Result.Type` / `IsArray()` instead of unmarshalling into structs.
 - `Launch` drops headed mode and logs a line when `DISPLAY` is unset, because Chrome refuses to start without one.
 - `Launch` appends one `--extension <path>` per entry in `LaunchOptions.ExtensionPaths`. Each path must be an unpacked extension folder with a `manifest.json`.
+- `Launch` appends `--profile <path>` when `LaunchOptions.ProfilePath` is set. Without it agent-browser uses a fresh temporary profile per launch.
 
 ## Configuration
 
@@ -67,8 +68,9 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 - `BROWSERFULL_BROWSER_EXECUTABLE_PATH` — optional browser binary passed to agent-browser
 - `BROWSERFULL_DEFAULT_HEADED` — default `false`; per-request `?headed=` overrides it at launch time only
 - `BROWSERFULL_DEFAULT_EXTENSIONS` — comma-separated extension folder names under `<DataDir>/extensions/`, loaded into every session. `Validate()` resolves each name at startup, so a typo stops the server instead of breaking connects
+- `BROWSERFULL_PERSIST_PROFILES` — default `false`; when true each session gets `<DataDir>/profiles/<session>` as its browser profile, so cookies and logins survive a close
 
-`Config.Headed` and `Config.ExtensionPaths` turn the configured defaults plus the request params into the launch values; `ExtensionPaths` logs and skips names that do not resolve.
+`Config.Headed`, `Config.ExtensionPaths` and `Config.ProfilePath` turn the configured defaults plus request params into the launch values; `ExtensionPaths` logs and skips names that do not resolve.
 
 `main` calls `godotenv.Load()` before flag parsing, so a `.env` file in the working directory is loaded automatically (it is gitignored). `Load()` only reads the environment and does not validate; the CLI then overrides `Port` when `--port` is set and calls `Validate`, so a flag wins over its env var.
 

@@ -70,6 +70,8 @@ curl -X DELETE http://localhost:8080/sessions/my-session
 > [!IMPORTANT]
 > Close sessions with `DELETE /sessions/<name>`. Closing your CDP connection, or running `agent-browser close`, does not end the browser on the server.
 
+Each launch starts with a fresh browser profile, so cookies and local storage do not carry over. Set `BROWSERFULL_PERSIST_PROFILES=true` to keep a profile per session in `<data dir>/profiles/<session>`.
+
 ## API
 
 | Method   | Path                      | What it does                                       |
@@ -139,6 +141,7 @@ Set these environment variables on the container:
 | `BROWSERFULL_BROWSER_EXECUTABLE_PATH` | _auto_               | Browser binary to launch                                   |
 | `BROWSERFULL_DEFAULT_HEADED`          | `false`              | Start sessions with a visible window                       |
 | `BROWSERFULL_DEFAULT_EXTENSIONS`      | _none_               | Comma-separated extension names to load in every session   |
+| `BROWSERFULL_PERSIST_PROFILES`        | `false`              | Keep a browser profile per session under `<data dir>/profiles` |
 
 The Docker image already sets `BROWSERFULL_DATA_DIR=/data`, `BROWSERFULL_ALLOWED_ORIGINS=*`, and `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome`, so it works out of the box.
 

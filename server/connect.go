@@ -86,6 +86,7 @@ func (s ServerOverrides) handleConnect(
 		agentbrowser.LaunchOptions{
 			Headed:         s.server.config.Headed(paramHeaded),
 			ExtensionPaths: s.server.config.ExtensionPaths(paramExtensions),
+			ProfilePath:    s.server.config.ProfilePath(sessionName),
 		},
 	)
 	if err != nil {

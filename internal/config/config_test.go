@@ -179,6 +179,16 @@ func TestExtensionPaths(t *testing.T) {
 	assert.Equal(t, []string{filepath.Join(tmpDir, "extensions", "ublock")}, defaults)
 }
 
+func TestProfilePath(t *testing.T) {
+	t.Parallel()
+
+	cfg := Config{DataDir: "/tmp/browserfull"}
+	assert.Empty(t, cfg.ProfilePath("my-session"))
+
+	cfg.PersistProfiles = true
+	assert.Equal(t, "/tmp/browserfull/profiles/my-session", cfg.ProfilePath("my-session"))
+}
+
 func TestHeaded(t *testing.T) {
 	t.Parallel()
 
