@@ -25,6 +25,9 @@ type Config struct {
 	// Env vars for defaults
 	DefaultHeaded     bool     `env:"BROWSERFULL_DEFAULT_HEADED"`
 	DefaultExtensions []string `env:"BROWSERFULL_DEFAULT_EXTENSIONS"`
+
+	// Give each session a persistent profile instead of a fresh temp one
+	PersistProfiles bool `env:"BROWSERFULL_PERSIST_PROFILES"`
 }
 
 // Load reads the environment into a new Config.
@@ -91,6 +94,16 @@ func (c *Config) ExtensionPaths(paramExtensions *[]string) []string {
 	}
 
 	return extensionPaths
+}
+
+// ProfilePath returns the persistent profile directory for a session, or an
+// empty string when profiles are not persisted.
+func (c *Config) ProfilePath(sessionName string) string {
+	if !c.PersistProfiles {
+		return ""
+	}
+
+	return filepath.Join(c.DataDir, "profiles", sessionName)
 }
 
 // ExtensionPath returns the directory of an unpacked extension in the data
