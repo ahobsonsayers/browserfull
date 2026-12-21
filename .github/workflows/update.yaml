@@ -22,16 +22,16 @@ jobs:
       version-source: npm
       version-source-npm-package: agent-browser
 
-  clearcote:
-    name: Update clearcote
+  fortress:
+    name: Update Fortress
     needs: [agent-browser]
     uses: ahobsonsayers/github-workflows/.github/workflows/docker-update-app-version.yaml@main
     secrets: inherit
     with:
-      app-name: clearcote
+      app-name: fortress
       dockerfile: Dockerfile
-      version-arg: CLEARCOTE_VERSION
+      version-arg: FORTRESS_VERSION
       version-source: command
       version-source-command: >-
-        curl -s https://api.github.com/repos/clearcotelabs/clearcote-browser/releases/latest
+        curl -s https://api.github.com/repos/tiliondev/fortress/releases/latest
         | jq -r '.tag_name | sub("^v"; "")'

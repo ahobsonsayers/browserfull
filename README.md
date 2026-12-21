@@ -7,7 +7,7 @@ Use it when your automation runs on a server with no desktop, when you want one 
 ## Features
 
 - **One URL per browser.** Hit `ws://host:8080/connect/<name>` and you get a CDP connection. The browser launches on first use.
-- **Real Chromium, not a simulated browser.** The image bundles [clearcote](https://github.com/clearcotelabs/clearcote-browser), an open-source stealth Chromium build.
+- **Real Chromium, not a simulated browser.** The image bundles [Fortress](https://github.com/tiliondev/fortress), a stealth Chromium build that corrects the fingerprint inside the engine.
 - **Headed when you need it.** Add `?headed=true` to run with a visible window. The image includes a virtual display.
 - **Many sessions at once.** Each session name is a separate browser, so one container can serve a whole fleet.
 - **Live dashboard.** Open the server root to watch sessions and their pages in real time.
@@ -69,6 +69,35 @@ curl -X DELETE http://localhost:8080/sessions/my-session
 
 > [!IMPORTANT]
 > Close sessions with `DELETE /sessions/<name>`. Closing your CDP connection, or running `agent-browser close`, does not end the browser on the server.
+
+Each launch uses a fresh temporary profile, so Fortress mints a new machine identity (GPU, screen, timezone, fonts) every time.
+
+Related Fortress environment variables pass straight through:
+
+- `TILION_LICENSE_KEY` activates v3.
+- `TILION_SEED` pins one identity for every launch.
+- `TILION_TZ` and `TILION_LANG` override the persona derived from the egress IP.
+- `TILION_EPHEMERAL=1` stops the identity being saved to the profile.
+
+## Browser engine
+
+The image runs [Fortress](https://github.com/tiliondev/fortress), a stealth Chromium fork. Fortress v3 needs a licence key. Without one it still runs, on the public first-generation engine, and prints one warning.
+
+Pass a key when you start the container:
+
+```bash
+docker run --rm -p 8080:8080 -e TILION_LICENSE_KEY=<key> arranhs/browserfull
+```
+
+Or use the device flow inside a running container, from an interactive terminal:
+
+```bash
+docker exec -it <container> /opt/tilion/tilion-activate
+```
+
+The device flow saves the key to `~/.tilion/license.jwt`. That file lives inside the container, so pass `TILION_LICENSE_KEY` or mount `$HOME` (`/browserfull`) if the container is recreated.
+
+Fortress is licensed under the Fortress Source Available License 1.1. The licence and third-party notices ship in the image under `/opt/tilion/licenses/`. Read them before redistributing the image.
 
 ## API
 
@@ -140,7 +169,7 @@ Set these environment variables on the container:
 | `BROWSERFULL_DEFAULT_HEADED`          | `false`              | Start sessions with a visible window                       |
 | `BROWSERFULL_DEFAULT_EXTENSIONS`      | _none_               | Comma-separated extension names to load in every session   |
 
-The Docker image already sets `BROWSERFULL_DATA_DIR=/data`, `BROWSERFULL_ALLOWED_ORIGINS=*`, and `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome`, so it works out of the box.
+The Docker image already sets `BROWSERFULL_DATA_DIR=/data`, `BROWSERFULL_ALLOWED_ORIGINS=*`, and `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/tilion/tilion`, so it works out of the box.
 
 Example with a custom port:
 
@@ -170,4 +199,4 @@ For development tasks and project structure, see [`AGENTS.md`](AGENTS.md) and th
 
 - [Agent skill](skills/browserfull/SKILL.md) — how AI agents should use a Browserfull server
 - [agent-browser docs](https://agent-browser.dev/) — the browser runner underneath
-- [clearcote](https://github.com/clearcotelabs/clearcote-browser) — the bundled Chromium
+- [Fortress](https://github.com/tiliondev/fortress) — the bundled stealth Chromium

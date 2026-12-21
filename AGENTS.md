@@ -31,7 +31,7 @@ server/middleware.go   OpenAPI request validation + httplog request logger (incl
 internal/agentbrowser  thin wrapper over the agent-browser CLI (launch, close, list, session metadata, dashboard)
 internal/config        env config + validation
 internal/proxy         CDP WebSocket proxy; dashboard HTTP reverse proxy
-scripts/entrypoint.sh  starts Xvfb :99 in the Docker image, then execs the server
+scripts/entrypoint.sh  starts Xvfb :99, drops stale pid files, then execs the server
 ```
 
 ## HTTP API and codegen
@@ -51,7 +51,7 @@ The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the pro
 ## `internal/agentbrowser`
 
 - `New` calls `exec.LookPath("agent-browser")`; the server will not start without the CLI on `$PATH`.
-- `runCmd` is the single exec helper. It creates `<DataDir>/config.json` if missing, then sets `AGENT_BROWSER_CONFIG=<DataDir>/config.json` and `AGENT_BROWSER_SOCKET_DIR=<DataDir>`.
+- `runCmd` is the single exec helper. It creates `<DataDir>/config.json` if missing, then sets `AGENT_BROWSER_CONFIG=<DataDir>/config.json` and `AGENT_BROWSER_SOCKET_DIR=<DataDir>`, and passes `BROWSERFULL_BROWSER_EXECUTABLE_PATH` as `AGENT_BROWSER_EXECUTABLE_PATH` when set.
 - Session metadata is read from `<DataDir>/<session>.{pid,engine,stream,version}` files, not from CLI JSON. The CDP URL comes from `agent-browser get cdp-url --json`, parsed with `gjson` at `data.cdpUrl`.
 - Use `gjson` for all CLI JSON parsing; check `Result.Type` / `IsArray()` instead of unmarshalling into structs.
 - `Launch` drops headed mode and logs a line when `DISPLAY` is unset, because Chrome refuses to start without one.
@@ -74,13 +74,17 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 
 ## Docker image
 
-- Bundles `agent-browser` (npm) and clearcote (open-source stealth Chromium). Both are pinned by the top-of-file `ARG AGENT_BROWSER_VERSION` / `ARG CLEARCOTE_VERSION`; the nightly `update.yaml` workflow bumps them. Never use `latest` or a floating tag.
-- `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome` makes clearcote the default browser; `BROWSERFULL_DATA_DIR=/data`.
-- Runs Xvfb on `:99` so `?headed=true` works without a host display; if Xvfb fails to start, the entrypoint unsets `DISPLAY` so launches fall back to headless. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar that `--no-sandbox` raises in a headed window.
+- Bundles `agent-browser` (npm) and Fortress (stealth Chromium). Pins live at the top of the Dockerfile: `ARG AGENT_BROWSER_VERSION`, `ARG FORTRESS_VERSION`. The nightly `update.yaml` workflow bumps them. Do not replace either pin with `latest`.
+- The Fortress stage downloads the release tarball for the target architecture from `dpkg --print-architecture` (`amd64` maps to `x64`), strips `chrome`, trims locales to `en-US`, and fetches `LICENSE`, `NOTICE` and `LICENSE-BSD-LEGACY` into `/opt/tilion/licenses/`. It is an intermediate stage, so separate layers are fine and apt lists need no cleanup.
+- Dockerfile continuations: 4 spaces for chained commands, 8 spaces for arguments nested under one command.
+- `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/tilion/tilion` points at the Fortress launcher; `BROWSERFULL_DATA_DIR=/data`.
+- The image installs `curl` because the Fortress launcher derives the persona timezone from the egress IP, and `python3` for the `tilion-activate` device flow. `TILION_LICENSE_KEY` is the runtime activation path; never bake a key into the image.
+- `HOME=/browserfull` and `XDG_CACHE_HOME=/browserfull/.cache` are owned by the `browser` user, because the launcher writes `~/.tilion` and a fontconfig cache.
+- Runs Xvfb on `:99` so `?headed=true` works without a host display; if Xvfb fails to start, the entrypoint unsets `DISPLAY` so launches fall back to headless. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar from `--no-sandbox`; agent-browser adds `--enable-unsafe-swiftshader` itself for the launcher's SwiftShader path.
 
 ## Conventions
 
-- Formatter: `gofumpt` with `extra-rules: true`. Line limit 120 chars; functions limited to 50 statements.
+- Formatter: `task format` runs `go tool gofumpt -l -w .`; `.golangci.yaml` enables the gofumpt formatter with `group-params: true`. Revive limits: 120 chars per line, 50 statements per function, cyclomatic 12.
 - Assign errors before checking them; never use inline `if err := f(); err != nil`.
 - Tests use testify. Use `require` for error checks (halt immediately); `assert` is fine for non-critical value checks.
 - `revive`'s `exported` rule has every `disable-checks-on-*` option set, so exported doc comments are not enforced. Do not assume a lint failure here.
@@ -89,9 +93,9 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 ## CI and release
 
 - PRs: lint + `task test` (installs `agent-browser` with npm first) via `.github/workflows/lint-test.yaml`.
-- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-cc<clearcote>`. The build passes `skip-arm-build: true` because clearcote publishes amd64-only images, so the arm64 leg fails with `no match for platform in manifest`; drop the flag once clearcote ships arm64.
-- `update.yaml` runs nightly at 02:00 UTC and bumps both Dockerfile ARGs on `main`. A `GITHUB_TOKEN` push does not trigger `main.yaml`, hence the one-hour gap.
-- Releases are manual workflow dispatch: tag + GitHub release, then the same Docker build. App version is the release input, else the commit's exact tag, else `dev-<short sha>`.
+- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-ft<fortress>` for both amd64 and arm64.
+- `update.yaml` runs nightly at 02:00 UTC and bumps the Dockerfile ARGs on `main`: agent-browser, then Fortress from the GitHub release tag. The jobs are chained because each one pushes. A `GITHUB_TOKEN` push does not trigger `main.yaml`, hence the one-hour gap.
+- Releases are manual workflow dispatch (`release.yaml`): it creates a tag from commit messages or the default bump, creates the GitHub release, then calls the same Docker build with that tag as `app-version`. `build-push.yaml` uses its `app-version` input, else the commit's exact tag, else `dev-<short sha>`.
 
 ## Skills
 
