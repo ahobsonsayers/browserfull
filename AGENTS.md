@@ -75,7 +75,7 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 ## Docker image
 
 - Bundles `agent-browser` (npm) and Fortress (stealth Chromium). Pins live at the top of the Dockerfile: `ARG AGENT_BROWSER_VERSION`, `ARG FORTRESS_VERSION`. The nightly `update.yaml` workflow bumps them. Never use `latest` or a floating tag.
-- The Fortress stage downloads the release tarball for `TARGETARCH` (`amd64` maps to `x64`, `arm64` to `arm64`), strips `chrome`, trims locales to `en-US` and `en-GB`, and fetches `LICENSE`, `NOTICE` and `LICENSE-BSD-LEGACY` into `/opt/tilion/licenses/`. It is an intermediate stage, so separate layers are fine.
+- The Fortress stage downloads the release tarball for the target architecture from `dpkg --print-architecture` (`amd64` maps to `x64`), strips `chrome`, trims locales to `en-US`, and fetches `LICENSE`, `NOTICE` and `LICENSE-BSD-LEGACY` into `/opt/tilion/licenses/`. It is an intermediate stage, so separate layers are fine.
 - `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/tilion/tilion` points at the Fortress launcher; `BROWSERFULL_DATA_DIR=/data`.
 - The image installs `curl` because the Fortress launcher derives the persona timezone from the egress IP, and `python3` for the `tilion-activate` device flow. `TILION_LICENSE_KEY` is the runtime activation path; never bake a key into the image.
 - `HOME=/browserfull` and `XDG_CACHE_HOME=/browserfull/.cache` are owned by the `browser` user, because the launcher writes `~/.tilion` and a fontconfig cache.
