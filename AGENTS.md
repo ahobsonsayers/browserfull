@@ -46,7 +46,7 @@ scripts/entrypoint.sh  starts Xvfb :99 in the Docker image, then execs the serve
 
 ## Dashboard proxy
 
-The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the proxy target in `internal/proxy/dashboard.go`, not configurable). Browserfull serves it on the main port for `/`, `/_next/*`, `/api/*`, and `/favicon.ico`; every other path 404s.
+The agent-browser dashboard binds to loopback on port 4848 (hardcoded as the proxy target in `internal/proxy/dashboard.go`, not configurable). Browserfull serves it on the main port for `/`, `/_next/*`, `/api/*`, and `/favicon.ico`; every other path 404s. Requests are rewritten to the loopback origin because the dashboard rejects non-loopback Host, Origin and Referer without a token.
 
 ## `internal/agentbrowser`
 
