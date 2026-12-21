@@ -74,9 +74,12 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 
 ## Docker image
 
-- Bundles `agent-browser` (npm) and clearcote (open-source stealth Chromium). Both are pinned by the top-of-file `ARG AGENT_BROWSER_VERSION` / `ARG CLEARCOTE_VERSION`; the nightly `update.yaml` workflow bumps them. Never use `latest` or a floating tag.
-- `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome` makes clearcote the default browser; `BROWSERFULL_DATA_DIR=/data`.
-- Runs Xvfb on `:99` so `?headed=true` works without a host display; if Xvfb fails to start, the entrypoint unsets `DISPLAY` so launches fall back to headless. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar that `--no-sandbox` raises in a headed window.
+- Bundles `agent-browser` (npm) and Fortress (stealth Chromium). Pins live at the top of the Dockerfile: `ARG AGENT_BROWSER_VERSION`, `ARG FORTRESS_VERSION`. The nightly `update.yaml` workflow bumps them. Never use `latest` or a floating tag.
+- The Fortress stage downloads the release tarball for `TARGETARCH` (`amd64` maps to `x64`, `arm64` to `arm64`), strips `chrome`, trims locales to `en-US` and `en-GB`, and fetches `LICENSE`, `NOTICE` and `LICENSE-BSD-LEGACY` into `/opt/tilion/licenses/`. It is an intermediate stage, so separate layers are fine.
+- `BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/tilion/tilion` points at the Fortress launcher; `BROWSERFULL_DATA_DIR=/data`.
+- The image installs `curl` because the Fortress launcher derives the persona timezone from the egress IP, and `python3` for the `tilion-activate` device flow. `TILION_LICENSE_KEY` is the runtime activation path; never bake a key into the image.
+- `HOME=/browserfull` and `XDG_CACHE_HOME=/browserfull/.cache` are owned by the `browser` user, because the launcher writes `~/.tilion` and a fontconfig cache.
+- Runs Xvfb on `:99` so `?headed=true` works without a host display; if Xvfb fails to start, the entrypoint unsets `DISPLAY` so launches fall back to headless. `AGENT_BROWSER_ARGS=--test-type` suppresses the infobar from `--no-sandbox`; agent-browser adds `--enable-unsafe-swiftshader` itself for the launcher's SwiftShader path.
 
 ## Conventions
 
@@ -89,8 +92,8 @@ Loaded from `BROWSERFULL_*` env vars via `go-envconfig` (`internal/config/config
 ## CI and release
 
 - PRs: lint + `task test` (installs `agent-browser` with npm first) via `.github/workflows/lint-test.yaml`.
-- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-cc<clearcote>`. The build passes `skip-arm-build: true` because clearcote publishes amd64-only images, so the arm64 leg fails with `no match for platform in manifest`; drop the flag once clearcote ships arm64.
-- `update.yaml` runs nightly at 02:00 UTC and bumps both Dockerfile ARGs on `main`. A `GITHUB_TOKEN` push does not trigger `main.yaml`, hence the one-hour gap.
+- `main`: pushes and the nightly 03:00 UTC run build and push `arranhs/browserfull` tagged `latest`, `develop`, the commit SHA, and `<app-version>-ab<agent-browser>-ft<fortress>` for both amd64 and arm64.
+- `update.yaml` runs nightly at 02:00 UTC and bumps the Dockerfile ARGs on `main`: agent-browser, then Fortress from the GitHub release tag. The jobs are chained because each one pushes. A `GITHUB_TOKEN` push does not trigger `main.yaml`, hence the one-hour gap.
 - Releases are manual workflow dispatch: tag + GitHub release, then the same Docker build. App version is the release input, else the commit's exact tag, else `dev-<short sha>`.
 
 ## Skills
