@@ -1,11 +1,46 @@
+# Pinned versions, bumped nightly by .github/workflows/update.yaml
 ARG AGENT_BROWSER_VERSION=0.43.0
-ARG CLEARCOTE_VERSION=0.1.0-pre.25
+ARG FORTRESS_VERSION=153.0.8010.36
 
 FROM node:24-slim AS agent-browser
 ARG AGENT_BROWSER_VERSION
 RUN npm install -g --allow-scripts=agent-browser agent-browser@$AGENT_BROWSER_VERSION
 
-FROM teamflatearth/clearcote:${CLEARCOTE_VERSION} AS clearcote
+# Fortress: intermediate stage. Extra layers do not reach the final image.
+FROM debian:bookworm-slim AS fortress
+ARG FORTRESS_VERSION
+ARG TARGETARCH
+
+# Tools to unpack and strip the release.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends binutils ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Download the release for the target architecture and unpack it.
+RUN set -eux; \
+    case "$TARGETARCH" in \
+      amd64) arch=x64 ;; \
+      arm64) arch=arm64 ;; \
+      *) echo "unsupported architecture: $TARGETARCH"; exit 1 ;; \
+    esac; \
+    base="https://github.com/tiliondev/fortress/releases/download/v${FORTRESS_VERSION}"; \
+    major="${FORTRESS_VERSION%%.*}"; \
+    asset="fortress-v${major}-linux-${arch}.tar.gz"; \
+    mkdir -p /opt/tilion; \
+    curl -fsSL "$base/$asset" | tar -xz -C /opt/tilion --strip-components=1
+
+# Drop debug symbols. The binary still runs the same.
+RUN strip --strip-unneeded /opt/tilion/chrome
+
+# Keep only the two UI locales we serve.
+RUN find /opt/tilion/locales -type f -name '*.pak' ! -name 'en-US.pak' ! -name 'en-GB.pak' -delete
+
+# Licence texts are not in the release tarball.
+RUN set -eux; \
+    for f in LICENSE NOTICE LICENSE-BSD-LEGACY; do \
+      curl -fsSL --create-dirs -o "/opt/tilion/licenses/$f" \
+        "https://raw.githubusercontent.com/tiliondev/fortress/v${FORTRESS_VERSION}/$f"; \
+    done
 
 # Builder Image
 FROM golang:1.27 AS builder
@@ -20,78 +55,58 @@ RUN go build -v -o ./bin/browserfull ./cmd/browserfull
 FROM debian:stable-slim
 
 ENV HOME=/browserfull
+ENV XDG_CACHE_HOME=/browserfull/.cache
 ENV DISPLAY=:99
 
 # --test-type drops the infobar --no-sandbox raises in a headed window
 ENV AGENT_BROWSER_ARGS=--test-type
 
 ENV BROWSERFULL_ALLOWED_ORIGINS=*
-ENV BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/clearcote/chrome
+ENV BROWSERFULL_BROWSER_EXECUTABLE_PATH=/opt/tilion/tilion
 ENV BROWSERFULL_DATA_DIR=/data
 
-# Install system dependencies
+# Fortress runtime libraries, mirroring their packaging/Dockerfile. curl is needed by
+# the launcher to derive the persona timezone from the egress IP.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates \
-    tini \
-    xvfb \
-    # Chromium runtime libraries and fonts
-    # Matches the clearcote image
-    fonts-ipafont-gothic \
-    fonts-liberation \
-    fonts-noto-color-emoji \
-    fonts-unifont \
-    fonts-wqy-zenhei \
+    curl \
+    fontconfig \
     libasound2 \
     libatk-bridge2.0-0 \
     libatk1.0-0 \
-    libatspi2.0-0 \
     libcairo2 \
     libcups2 \
-    libdbus-1-3 \
     libdrm2 \
-    libegl1 \
-    libexpat1 \
-    libffi8 \
-    libfontconfig1 \
     libgbm1 \
-    libgl1 \
-    libgl1-mesa-dri \
     libglib2.0-0 \
-    libgnutls30 \
     libnspr4 \
     libnss3 \
     libpango-1.0-0 \
-    libpcre2-8-0 \
-    libselinux1 \
-    libudev1 \
-    libx11-6 \
-    libx11-xcb1 \
-    libxau6 \
-    libxcb1 \
+    libvulkan1 \
     libxcomposite1 \
     libxdamage1 \
-    libxext6 \
     libxfixes3 \
-    libxi6 \
     libxkbcommon0 \
     libxrandr2 \
-    libxrender1 \
     libxshmfence1 \
-    libxtst6 \
-    zlib1g && \
+    mesa-vulkan-drivers \
+    python3 \
+    tini \
+    xvfb && \
     rm -rf /var/lib/apt/lists/*
 
 # User and directory setup
 RUN useradd browser --uid 1000 --home-dir "$HOME" && \
-    mkdir -p "$HOME" "$BROWSERFULL_DATA_DIR" && \
-    chown browser:browser "$HOME" "$BROWSERFULL_DATA_DIR"
+    mkdir -p "$HOME/.cache" "$BROWSERFULL_DATA_DIR" "$BROWSERFULL_DATA_DIR/extensions" && \
+    chown -R browser:browser "$HOME" "$BROWSERFULL_DATA_DIR"
 
 # Install agent-browser
 COPY --from=agent-browser --chown=browser:browser \
      /usr/local/bin/agent-browser /usr/local/bin/agent-browser
 
-COPY --from=clearcote --chown=browser:browser /opt/xdg-cache/clearcote/v*/browser/ /opt/clearcote/
+# Install Fortress (launcher, fonts and licence texts)
+COPY --from=fortress --chown=browser:browser /opt/tilion/ /opt/tilion/
 
 # Install browserfull
 COPY --from=builder --chown=browser:browser /app/bin/browserfull /usr/local/bin/browserfull
