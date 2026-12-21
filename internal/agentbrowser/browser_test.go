@@ -3,6 +3,8 @@ package agentbrowser
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -29,6 +31,45 @@ func TestLaunchOptionsValidate(t *testing.T) {
 			assert.Equal(t, test.want, LaunchOptions{Headed: test.headed}.validate().Headed)
 		})
 	}
+}
+
+func TestPrune(t *testing.T) {
+	dataDir := t.TempDir()
+
+	files := map[string]string{
+		"dead.pid":         strconv.Itoa(1 << 30),
+		"dead.engine":      "chrome",
+		"dead.stream":      "9222",
+		"dead.version":     "1.0.0",
+		"dead.sock":        "",
+		"alive.pid":        strconv.Itoa(os.Getpid()),
+		"alive.engine":     "chrome",
+		"nopid.engine":     "chrome",
+		"dashboard.pid":    strconv.Itoa(os.Getpid()),
+		"dashboard.config": "{}",
+		"config.json":      "{}",
+	}
+
+	for name, content := range files {
+		path := filepath.Join(dataDir, name)
+		err := os.WriteFile(path, []byte(content), 0o644)
+		require.NoError(t, err)
+	}
+
+	client := &Client{cfg: &config.Config{DataDir: dataDir}}
+
+	removed, err := client.Prune()
+	require.NoError(t, err)
+	assert.Equal(t, 2, removed)
+
+	assert.NoFileExists(t, filepath.Join(dataDir, "dead.pid"))
+	assert.NoFileExists(t, filepath.Join(dataDir, "dead.engine"))
+	assert.NoFileExists(t, filepath.Join(dataDir, "dead.sock"))
+	assert.NoFileExists(t, filepath.Join(dataDir, "nopid.engine"))
+	assert.FileExists(t, filepath.Join(dataDir, "alive.pid"))
+	assert.FileExists(t, filepath.Join(dataDir, "alive.engine"))
+	assert.FileExists(t, filepath.Join(dataDir, "dashboard.pid"))
+	assert.FileExists(t, filepath.Join(dataDir, "config.json"))
 }
 
 func TestAgentBrowserLaunch(t *testing.T) {
